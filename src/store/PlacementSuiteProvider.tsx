@@ -1,0 +1,263 @@
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  createDefaultState,
+  createDemoState,
+  nowIso,
+  STORAGE_KEY,
+} from '../data/suiteDefaults';
+import type {
+  AddApplicationInput,
+  AddJdAnalysisInput,
+  ApplicationStage,
+  JobMatch,
+  PlacementSuiteState,
+  Preferences,
+  ResumeData,
+  SkillConfidence,
+  StorageHydrationStatus,
+} from '../types/suite';
+import { PlacementSuiteContext } from './placementSuiteContext';
+import { computeJdFinalScore, computeReadinessScore } from './suiteReadiness';
+import { hydrateSuiteState, persistSuiteState } from './suiteStorage';
+
+function createId(prefix: string): string {
+  const random =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().slice(0, 8)
+      : Math.random().toString(36).slice(2, 10);
+  return `${prefix}-${random}`;
+}
+
+function finalizeState(
+  next: Omit<PlacementSuiteState, 'readinessScore' | 'lastActivity'>,
+): PlacementSuiteState {
+  const withTimestamp: Omit<PlacementSuiteState, 'readinessScore'> = {
+    ...next,
+    lastActivity: nowIso(),
+  };
+  return {
+    ...withTimestamp,
+    readinessScore: computeReadinessScore(withTimestamp),
+  };
+}
+
+export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
+  const [initial] = useState<{
+    state: PlacementSuiteState;
+    status: StorageHydrationStatus;
+  }>(() => hydrateSuiteState());
+
+  const [state, setState] = useState<PlacementSuiteState>(initial.state);
+  const [hydrationStatus, setHydrationStatus] = useState<StorageHydrationStatus>(
+    initial.status,
+  );
+
+  // Single unified persistence point: writes ONLY to placementSuiteState.
+  useEffect(() => {
+    persistSuiteState(state);
+  }, [state]);
+
+  const updatePreferences = useCallback((patch: Partial<Preferences>) => {
+    setState((prev) =>
+      finalizeState({
+        ...prev,
+        preferences: {
+          ...prev.preferences,
+          ...patch,
+        },
+      }),
+    );
+  }, []);
+
+  const updateResumeData = useCallback(
+    (updater: Partial<ResumeData> | ((prev: ResumeData) => ResumeData)) => {
+      setState((prev) => {
+        const updatedResume =
+          typeof updater === 'function'
+            ? updater(prev.resumeData)
+            : { ...prev.resumeData, ...updater };
+        return finalizeState({
+          ...prev,
+          resumeData: updatedResume,
+        });
+      });
+    },
+    [],
+  );
+
+  const saveJob = useCallback((job: JobMatch) => {
+    setState((prev) => {
+      const exists = prev.jobMatches.some((item) => item.id === job.id);
+      const nextJobs = exists
+        ? prev.jobMatches.map((item) => (item.id === job.id ? job : item))
+        : [job, ...prev.jobMatches];
+      return finalizeState({
+        ...prev,
+        jobMatches: nextJobs,
+      });
+    });
+  }, []);
+
+  const addApplication = useCallback((input: AddApplicationInput) => {
+    setState((prev) => {
+      const timestamp = nowIso();
+      const existingIndex = prev.applications.findIndex(
+        (app) => (input.id && app.id === input.id) || (input.jobId && app.jobId === input.jobId),
+      );
+      const record = {
+        ...input,
+        id:
+          input.id ??
+          (existingIndex >= 0 ? prev.applications[existingIndex].id : createId('app')),
+        updatedAt: timestamp,
+      };
+      const nextApplications =
+        existingIndex >= 0
+          ? prev.applications.map((app, idx) => (idx === existingIndex ? record : app))
+          : [record, ...prev.applications];
+
+      const nextJobs = input.jobId
+        ? prev.jobMatches.map((job) =>
+            job.id === input.jobId ? { ...job, status: input.stage } : job,
+          )
+        : prev.jobMatches;
+
+      return finalizeState({
+        ...prev,
+        applications: nextApplications,
+        jobMatches: nextJobs,
+      });
+    });
+  }, []);
+
+  const updateApplicationStage = useCallback(
+    (applicationId: string, stage: ApplicationStage, notes?: string) => {
+      setState((prev) => {
+        const target = prev.applications.find((app) => app.id === applicationId);
+        if (!target) return prev;
+        const timestamp = nowIso();
+        const nextApplications = prev.applications.map((app) =>
+          app.id === applicationId
+            ? {
+                ...app,
+                stage,
+                notes: notes !== undefined ? notes : app.notes,
+                updatedAt: timestamp,
+              }
+            : app,
+        );
+        const nextJobs = target.jobId
+          ? prev.jobMatches.map((job) =>
+              job.id === target.jobId ? { ...job, status: stage } : job,
+            )
+          : prev.jobMatches;
+
+        return finalizeState({
+          ...prev,
+          applications: nextApplications,
+          jobMatches: nextJobs,
+        });
+      });
+    },
+    [],
+  );
+
+  const addJdAnalysis = useCallback((input: AddJdAnalysisInput) => {
+    setState((prev) => {
+      const timestamp = nowIso();
+      const existingIndex = prev.jdAnalyses.findIndex(
+        (item) => (input.id && item.id === input.id) || (input.jobId && item.jobId === input.jobId),
+      );
+      const record = {
+        ...input,
+        id:
+          input.id ??
+          (existingIndex >= 0 ? prev.jdAnalyses[existingIndex].id : createId('jda')),
+        finalScore: computeJdFinalScore(input.baseScore, input.skillConfidenceMap),
+        updatedAt: timestamp,
+      };
+      const nextAnalyses =
+        existingIndex >= 0
+          ? prev.jdAnalyses.map((item, idx) => (idx === existingIndex ? record : item))
+          : [record, ...prev.jdAnalyses];
+
+      return finalizeState({
+        ...prev,
+        jdAnalyses: nextAnalyses,
+      });
+    });
+  }, []);
+
+  const updateJdSkillConfidence = useCallback(
+    (analysisId: string, skill: string, confidence: SkillConfidence) => {
+      setState((prev) => {
+        const timestamp = nowIso();
+        const nextAnalyses = prev.jdAnalyses.map((item) => {
+          if (item.id !== analysisId) return item;
+          const nextMap = {
+            ...item.skillConfidenceMap,
+            [skill]: confidence,
+          };
+          return {
+            ...item,
+            skillConfidenceMap: nextMap,
+            finalScore: computeJdFinalScore(item.baseScore, nextMap),
+            updatedAt: timestamp,
+          };
+        });
+
+        return finalizeState({
+          ...prev,
+          jdAnalyses: nextAnalyses,
+        });
+      });
+    },
+    [],
+  );
+
+  const resetSuiteData = useCallback(() => {
+    setState(createDefaultState());
+    setHydrationStatus('default');
+  }, []);
+
+  const loadDemoData = useCallback(() => {
+    setState(createDemoState());
+    setHydrationStatus('hydrated');
+  }, []);
+
+  const value = useMemo(
+    () => ({
+      state,
+      storageKey: STORAGE_KEY,
+      hydrationStatus,
+      updatePreferences,
+      updateResumeData,
+      saveJob,
+      addApplication,
+      updateApplicationStage,
+      addJdAnalysis,
+      updateJdSkillConfidence,
+      resetSuiteData,
+      loadDemoData,
+    }),
+    [
+      state,
+      hydrationStatus,
+      updatePreferences,
+      updateResumeData,
+      saveJob,
+      addApplication,
+      updateApplicationStage,
+      addJdAnalysis,
+      updateJdSkillConfidence,
+      resetSuiteData,
+      loadDemoData,
+    ],
+  );
+
+  return (
+    <PlacementSuiteContext.Provider value={value}>
+      {children}
+    </PlacementSuiteContext.Provider>
+  );
+}

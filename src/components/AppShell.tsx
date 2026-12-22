@@ -22,6 +22,7 @@ import {
   getPipelineNeighbors,
   type SuiteRoute,
 } from '../data/routes';
+import { usePlacementSuite } from '../store/usePlacementSuite';
 
 const ROUTE_ICONS: Record<string, LucideIcon> = {
   '/': LayoutGrid,
@@ -63,6 +64,7 @@ function SidebarNavItem({
 export function AppShell() {
   const [sidebarOpenForPath, setSidebarOpenForPath] = useState<string | null>(null);
   const location = useLocation();
+  const { state, storageKey } = usePlacementSuite();
   const sidebarOpen = sidebarOpenForPath === location.pathname;
   const currentRoute = getRouteByPath(location.pathname);
   const { next: nextPipelineRoute } = getPipelineNeighbors(location.pathname);
@@ -163,9 +165,15 @@ export function AppShell() {
         <div className="sidebar__footer">
           <div className="shell-status">
             <span className="shell-status__dot" aria-hidden="true" />
-            <span>Step 1 · Master Shell</span>
+            <span>Step 2 · Unified State</span>
           </div>
-          <div className="shell-status__meta">8 routes wired · awaiting logic</div>
+          <div className="shell-status__meta">
+            Key: <span className="font-mono">{storageKey}</span>
+          </div>
+          <div className="shell-status__meta">
+            Readiness {state.readinessScore.total} · {state.jobMatches.length} jobs ·{' '}
+            {state.applications.length} apps
+          </div>
         </div>
       </aside>
 

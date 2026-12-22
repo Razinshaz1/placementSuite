@@ -1,0 +1,298 @@
+import { createDefaultState, STORAGE_KEY } from '../data/suiteDefaults';
+import type {
+  ApplicationRecord,
+  ApplicationStage,
+  ChecklistItem,
+  DayPlanItem,
+  EducationEntry,
+  ExperienceEntry,
+  JdAnalysis,
+  JdExtractedSkills,
+  JobMatch,
+  PlacementSuiteState,
+  Preferences,
+  ProjectEntry,
+  ResumeData,
+  ResumeTemplate,
+  RoundMappingItem,
+  SkillConfidence,
+  StorageHydrationStatus,
+  WorkMode,
+} from '../types/suite';
+import { computeJdFinalScore, computeReadinessScore } from './suiteReadiness';
+
+const WORK_MODES = new Set<WorkMode>(['Remote', 'Hybrid', 'Onsite', 'Any']);
+const RESUME_TEMPLATES = new Set<ResumeTemplate>(['Classic', 'Modern', 'Minimal']);
+const APPLICATION_STAGES = new Set<ApplicationStage>([
+  'Saved',
+  'Applied',
+  'Interview Scheduled',
+  'Interview Completed',
+  'Offer',
+  'Rejected',
+]);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function asString(value: unknown, fallback = ''): string {
+  return typeof value === 'string' ? value : fallback;
+}
+
+function asNumber(value: unknown, fallback = 0): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
+function asStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === 'string');
+}
+
+function sanitizePreferences(raw: unknown, fallback: Preferences): Preferences {
+  if (!isRecord(raw)) return fallback;
+  const workMode = asString(raw.workMode) as WorkMode;
+  return {
+    targetRoles: asStringArray(raw.targetRoles),
+    preferredLocations: asStringArray(raw.preferredLocations),
+    minSalary: asString(raw.minSalary, fallback.minSalary),
+    workMode: WORK_MODES.has(workMode) ? workMode : fallback.workMode,
+  };
+}
+
+function sanitizeEducation(raw: unknown): EducationEntry[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(isRecord).map((entry, idx) => ({
+    id: asString(entry.id, `edu-${idx}`),
+    institution: asString(entry.institution),
+    degree: asString(entry.degree),
+    period: asString(entry.period),
+    score: typeof entry.score === 'string' ? entry.score : undefined,
+  }));
+}
+
+function sanitizeExperience(raw: unknown): ExperienceEntry[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(isRecord).map((entry, idx) => ({
+    id: asString(entry.id, `exp-${idx}`),
+    company: asString(entry.company),
+    role: asString(entry.role),
+    period: asString(entry.period),
+    highlights: asStringArray(entry.highlights),
+  }));
+}
+
+function sanitizeProjects(raw: unknown): ProjectEntry[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(isRecord).map((entry, idx) => ({
+    id: asString(entry.id, `proj-${idx}`),
+    name: asString(entry.name),
+    techStack: asStringArray(entry.techStack),
+    description: asString(entry.description),
+    link: typeof entry.link === 'string' ? entry.link : undefined,
+  }));
+}
+
+function sanitizeResumeData(raw: unknown, fallback: ResumeData): ResumeData {
+  if (!isRecord(raw)) return fallback;
+  const info = isRecord(raw.personalInfo) ? raw.personalInfo : {};
+  const skills = isRecord(raw.skills) ? raw.skills : {};
+  const template = asString(raw.template) as ResumeTemplate;
+
+  return {
+    personalInfo: {
+      name: asString(info.name),
+      email: asString(info.email),
+      phone: asString(info.phone),
+      location: asString(info.location),
+      github: asString(info.github),
+      linkedin: asString(info.linkedin),
+    },
+    summary: asString(raw.summary),
+    education: sanitizeEducation(raw.education),
+    experience: sanitizeExperience(raw.experience),
+    projects: sanitizeProjects(raw.projects),
+    skills: {
+      technical: asStringArray(skills.technical),
+      soft: asStringArray(skills.soft),
+      tools: asStringArray(skills.tools),
+    },
+    template: RESUME_TEMPLATES.has(template) ? template : fallback.template,
+    themeColor: asString(raw.themeColor, fallback.themeColor),
+    atsScore: Math.max(0, Math.min(100, Math.round(asNumber(raw.atsScore, 0)))),
+  };
+}
+
+function sanitizeJobMatches(raw: unknown): JobMatch[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(isRecord).map((job, idx) => ({
+    id: asString(job.id, `job-${idx}`),
+    title: asString(job.title),
+    company: asString(job.company),
+    location: asString(job.location),
+    matchScore: Math.max(0, Math.min(100, Math.round(asNumber(job.matchScore, 0)))),
+    jdText: asString(job.jdText),
+    skillsRequired: asStringArray(job.skillsRequired),
+    postedAt: asString(job.postedAt),
+    status: asString(job.status, 'New'),
+  }));
+}
+
+function sanitizeApplications(raw: unknown): ApplicationRecord[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(isRecord).map((app, idx) => {
+    const stage = asString(app.stage) as ApplicationStage;
+    return {
+      id: asString(app.id, `app-${idx}`),
+      jobId: asString(app.jobId),
+      company: asString(app.company),
+      role: asString(app.role),
+      stage: APPLICATION_STAGES.has(stage) ? stage : 'Saved',
+      updatedAt: asString(app.updatedAt),
+      notes: asString(app.notes),
+    };
+  });
+}
+
+function sanitizeExtractedSkills(raw: unknown): JdExtractedSkills {
+  if (!isRecord(raw)) return { core: [], tools: [], soft: [] };
+  return {
+    core: asStringArray(raw.core),
+    tools: asStringArray(raw.tools),
+    soft: asStringArray(raw.soft),
+  };
+}
+
+function sanitizeRoundMapping(raw: unknown): RoundMappingItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(isRecord).map((item) => ({
+    round: asString(item.round),
+    focus: asString(item.focus),
+    duration: asString(item.duration),
+  }));
+}
+
+function sanitizeChecklist(raw: unknown): ChecklistItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(isRecord).map((item, idx) => ({
+    id: asString(item.id, `chk-${idx}`),
+    task: asString(item.task),
+    done: Boolean(item.done),
+  }));
+}
+
+function sanitizePlan7Days(raw: unknown): DayPlanItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(isRecord).map((item, idx) => ({
+    day: Math.max(1, Math.round(asNumber(item.day, idx + 1))),
+    focus: asString(item.focus),
+    tasks: asStringArray(item.tasks),
+  }));
+}
+
+function sanitizeSkillConfidenceMap(raw: unknown): Record<string, SkillConfidence> {
+  if (!isRecord(raw)) return {};
+  const map: Record<string, SkillConfidence> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (value === 'know' || value === 'practice') {
+      map[key] = value;
+    }
+  }
+  return map;
+}
+
+function sanitizeJdAnalyses(raw: unknown): JdAnalysis[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(isRecord).map((item, idx) => {
+    const baseScore = Math.max(0, Math.min(100, Math.round(asNumber(item.baseScore, 0))));
+    const skillConfidenceMap = sanitizeSkillConfidenceMap(item.skillConfidenceMap);
+    return {
+      id: asString(item.id, `jda-${idx}`),
+      jobId: asString(item.jobId),
+      company: asString(item.company),
+      role: asString(item.role),
+      jdText: asString(item.jdText),
+      extractedSkills: sanitizeExtractedSkills(item.extractedSkills),
+      roundMapping: sanitizeRoundMapping(item.roundMapping),
+      checklist: sanitizeChecklist(item.checklist),
+      plan7Days: sanitizePlan7Days(item.plan7Days),
+      questions: asStringArray(item.questions),
+      baseScore,
+      finalScore: computeJdFinalScore(baseScore, skillConfidenceMap),
+      skillConfidenceMap,
+      updatedAt: asString(item.updatedAt),
+    };
+  });
+}
+
+export function hydrateSuiteState(): {
+  state: PlacementSuiteState;
+  status: StorageHydrationStatus;
+} {
+  const defaults = createDefaultState();
+
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return { state: defaults, status: 'default' };
+    }
+
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      return { state: defaults, status: 'default' };
+    }
+
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed)) {
+      return { state: defaults, status: 'recovered' };
+    }
+
+    const hasExpectedSlices =
+      isRecord(parsed.preferences) &&
+      isRecord(parsed.resumeData) &&
+      Array.isArray(parsed.jobMatches) &&
+      Array.isArray(parsed.applications) &&
+      Array.isArray(parsed.jdAnalyses);
+
+    const base: Omit<PlacementSuiteState, 'readinessScore'> = {
+      preferences: sanitizePreferences(parsed.preferences, defaults.preferences),
+      resumeData: sanitizeResumeData(parsed.resumeData, defaults.resumeData),
+      jobMatches: sanitizeJobMatches(parsed.jobMatches),
+      applications: sanitizeApplications(parsed.applications),
+      jdAnalyses: sanitizeJdAnalyses(parsed.jdAnalyses),
+      lastActivity: asString(parsed.lastActivity, defaults.lastActivity),
+    };
+
+    return {
+      state: {
+        ...base,
+        readinessScore: computeReadinessScore(base),
+      },
+      status: hasExpectedSlices ? 'hydrated' : 'recovered',
+    };
+  } catch {
+    return { state: defaults, status: 'recovered' };
+  }
+}
+
+export function persistSuiteState(state: PlacementSuiteState): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage quota or restricted-context errors cleanly.
+  }
+}
+
+export function listLocalStorageKeys(): string[] {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    const keys: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      if (key !== null) keys.push(key);
+    }
+    return keys.sort();
+  } catch {
+    return [];
+  }
+}

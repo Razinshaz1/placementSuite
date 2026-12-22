@@ -1,9 +1,16 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { getPipelineNeighbors, type SuiteRoute } from '../data/routes';
 import { PipelineStrip } from './PipelineStrip';
 
-export function ModulePlaceholder({ route }: { route: SuiteRoute }) {
+export function ModulePlaceholder({
+  route,
+  liveSlot,
+}: {
+  route: SuiteRoute;
+  liveSlot?: ReactNode;
+}) {
   const { prev, next } = getPipelineNeighbors(route.path);
 
   return (
@@ -13,20 +20,22 @@ export function ModulePlaceholder({ route }: { route: SuiteRoute }) {
         <h1 className="page-title">{route.title}</h1>
         <p className="page-lead">{route.summary}</p>
         <div className="page-header__meta">
-          <span className="tag tag--accent">Shell Ready · No Logic Yet</span>
+          <span className="tag tag--accent">Unified State Connected</span>
           {route.pillar ? <span className="tag">Source: {route.pillar}</span> : null}
         </div>
       </header>
 
       <PipelineStrip activePath={route.path} />
 
-      <section className="placeholder-frame" aria-label="Module workspace placeholder">
-        <p className="eyebrow eyebrow--muted">Workspace Boundary</p>
-        <h2 className="placeholder-frame__title">
-          Placeholder mounted for {route.title}
-        </h2>
-        <p className="placeholder-frame__text">{route.placeholderNote}</p>
-      </section>
+      {liveSlot ?? (
+        <section className="placeholder-frame" aria-label="Module workspace placeholder">
+          <p className="eyebrow eyebrow--muted">Workspace Boundary</p>
+          <h2 className="placeholder-frame__title">
+            Placeholder mounted for {route.title}
+          </h2>
+          <p className="placeholder-frame__text">{route.placeholderNote}</p>
+        </section>
+      )}
 
       <div className="grid-2">
         <section className="panel">
@@ -82,7 +91,8 @@ export function ModulePlaceholder({ route }: { route: SuiteRoute }) {
             <div className="flow-row">
               <span className="flow-row__key">Implementation Status</span>
               <span className="flow-row__val">
-                Navigation shell wired; module state and backend APIs pending.
+                Reading from unified global state (placementSuiteState); full module
+                editing &amp; workflows pending.
               </span>
             </div>
           </div>
