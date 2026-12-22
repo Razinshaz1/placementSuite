@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   createDefaultState,
   createDemoState,
@@ -28,7 +35,14 @@ import {
   getSkillMetadata,
 } from './skillEngine';
 import { computeJdFinalScore, computeReadinessScore } from './suiteReadiness';
+import {
+  fetchCloudSuiteState,
+  upsertCloudSuiteState,
+} from './suiteCloudSync';
 import { hydrateSuiteState, persistSuiteState } from './suiteStorage';
+import { isSupabaseConfigured } from '../lib/supabase';
+
+const CLOUD_DEBOUNCE_MS = 500;
 
 function createId(prefix: string): string {
   const random =
@@ -107,16 +121,73 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
   );
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
+  const isHydratingFromCloudRef = useRef(false);
+  const hasUserMutatedRef = useRef(false);
+  const lastPushedStateRef = useRef<PlacementSuiteState>(initial.state);
+  const syncTimerRef = useRef<number | null>(null);
+
   // Refresh clock once per minute so time-based nudges (e.g. 72h inactivity) stay current.
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
     return () => window.clearInterval(id);
   }, []);
 
-  // Single unified persistence point: writes ONLY to placementSuiteState.
+  // On app load: pull row id='default' from Supabase if configured, then mirror to localStorage.
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+
+    let cancelled = false;
+    void fetchCloudSuiteState().then((cloudState) => {
+      if (cancelled || !cloudState || hasUserMutatedRef.current) return;
+      isHydratingFromCloudRef.current = true;
+      lastPushedStateRef.current = cloudState;
+      persistSuiteState(cloudState);
+      setState(cloudState);
+      setHydrationStatus('hydrated');
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Instant localStorage persistence + debounced (~500ms) Supabase upsert on updates.
   useEffect(() => {
     persistSuiteState(state);
+
+    if (state === lastPushedStateRef.current) {
+      return;
+    }
+
+    if (isHydratingFromCloudRef.current) {
+      isHydratingFromCloudRef.current = false;
+      lastPushedStateRef.current = state;
+      return;
+    }
+
+    hasUserMutatedRef.current = true;
+    lastPushedStateRef.current = state;
+
+    if (!isSupabaseConfigured) return;
+
+    if (syncTimerRef.current !== null) {
+      window.clearTimeout(syncTimerRef.current);
+    }
+
+    syncTimerRef.current = window.setTimeout(() => {
+      syncTimerRef.current = null;
+      void upsertCloudSuiteState(state);
+    }, CLOUD_DEBOUNCE_MS);
   }, [state]);
+
+  // Clean up any pending debounce timer on unmount.
+  useEffect(() => {
+    return () => {
+      if (syncTimerRef.current !== null) {
+        window.clearTimeout(syncTimerRef.current);
+      }
+    };
+  }, []);
 
   const updatePreferences = useCallback((patch: Partial<Preferences>) => {
     setState((prev) =>

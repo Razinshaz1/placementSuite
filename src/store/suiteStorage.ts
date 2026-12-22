@@ -244,6 +244,43 @@ function sanitizeProofData(raw: unknown, fallback: ProofData): ProofData {
   };
 }
 
+export function sanitizeSuiteState(parsed: unknown): {
+  state: PlacementSuiteState;
+  status: StorageHydrationStatus;
+} {
+  const defaults = createDefaultState();
+
+  if (!isRecord(parsed)) {
+    return { state: defaults, status: 'recovered' };
+  }
+
+  const hasExpectedSlices =
+    isRecord(parsed.preferences) &&
+    isRecord(parsed.resumeData) &&
+    Array.isArray(parsed.jobMatches) &&
+    Array.isArray(parsed.applications) &&
+    Array.isArray(parsed.jdAnalyses);
+
+  const base: Omit<PlacementSuiteState, 'readinessScore'> = {
+    preferences: sanitizePreferences(parsed.preferences, defaults.preferences),
+    resumeData: sanitizeResumeData(parsed.resumeData, defaults.resumeData),
+    jobMatches: sanitizeJobMatches(parsed.jobMatches),
+    applications: sanitizeApplications(parsed.applications),
+    jdAnalyses: sanitizeJdAnalyses(parsed.jdAnalyses),
+    dismissedNotificationIds: asStringArray(parsed.dismissedNotificationIds),
+    proof: sanitizeProofData(parsed.proof, defaults.proof),
+    lastActivity: asString(parsed.lastActivity, defaults.lastActivity),
+  };
+
+  return {
+    state: {
+      ...base,
+      readinessScore: computeReadinessScore(base),
+    },
+    status: hasExpectedSlices ? 'hydrated' : 'recovered',
+  };
+}
+
 export function hydrateSuiteState(): {
   state: PlacementSuiteState;
   status: StorageHydrationStatus;
@@ -261,35 +298,7 @@ export function hydrateSuiteState(): {
     }
 
     const parsed: unknown = JSON.parse(raw);
-    if (!isRecord(parsed)) {
-      return { state: defaults, status: 'recovered' };
-    }
-
-    const hasExpectedSlices =
-      isRecord(parsed.preferences) &&
-      isRecord(parsed.resumeData) &&
-      Array.isArray(parsed.jobMatches) &&
-      Array.isArray(parsed.applications) &&
-      Array.isArray(parsed.jdAnalyses);
-
-    const base: Omit<PlacementSuiteState, 'readinessScore'> = {
-      preferences: sanitizePreferences(parsed.preferences, defaults.preferences),
-      resumeData: sanitizeResumeData(parsed.resumeData, defaults.resumeData),
-      jobMatches: sanitizeJobMatches(parsed.jobMatches),
-      applications: sanitizeApplications(parsed.applications),
-      jdAnalyses: sanitizeJdAnalyses(parsed.jdAnalyses),
-      dismissedNotificationIds: asStringArray(parsed.dismissedNotificationIds),
-      proof: sanitizeProofData(parsed.proof, defaults.proof),
-      lastActivity: asString(parsed.lastActivity, defaults.lastActivity),
-    };
-
-    return {
-      state: {
-        ...base,
-        readinessScore: computeReadinessScore(base),
-      },
-      status: hasExpectedSlices ? 'hydrated' : 'recovered',
-    };
+    return sanitizeSuiteState(parsed);
   } catch {
     return { state: defaults, status: 'recovered' };
   }
