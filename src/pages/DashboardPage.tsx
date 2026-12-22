@@ -224,12 +224,8 @@ export function DashboardPage() {
                     {raw} / 100
                   </td>
                   <td
-                    className="font-mono"
-                    style={{
-                      whiteSpace: 'nowrap',
-                      color: '#8B0000',
-                      fontWeight: 500,
-                    }}
+                    className="font-mono text-accent-strong"
+                    style={{ whiteSpace: 'nowrap' }}
                   >
                     +{contribution.toFixed(1)} pts
                   </td>
@@ -241,13 +237,10 @@ export function DashboardPage() {
               <td className="font-mono" style={{ fontWeight: 600 }}>
                 100%
               </td>
-              <td className="font-mono" style={{ color: '#6C6A63' }}>
+              <td className="font-mono text-muted">
                 clamped 0–100
               </td>
-              <td
-                className="font-mono"
-                style={{ fontWeight: 600, color: '#8B0000' }}
-              >
+              <td className="font-mono text-accent-strong">
                 {readinessScore.total} / 100
               </td>
             </tr>
@@ -326,7 +319,7 @@ export function DashboardPage() {
               </div>
               <p className="score-card__context">
                 Latest analyzed:{' '}
-                <strong style={{ color: '#111111', fontWeight: 500 }}>
+                <strong className="text-ink-strong">
                   {latestAnalysis.role}
                 </strong>{' '}
                 — {latestAnalysis.company} ({latestAnalysis.roundMapping.length}{' '}
@@ -445,17 +438,7 @@ export function DashboardPage() {
             </div>
           )}
 
-          <div
-            style={{
-              marginTop: '16px',
-              paddingTop: '16px',
-              borderTop: '1px solid #DDDAD2',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: '8px',
-            }}
-          >
+          <div className="panel__footer-row">
             <span className="state-row__meta">
               Showing {topJobs.length} of {state.jobMatches.length} saved matches
             </span>
@@ -508,17 +491,7 @@ export function DashboardPage() {
             </div>
           )}
 
-          <div
-            style={{
-              marginTop: '16px',
-              paddingTop: '16px',
-              borderTop: '1px solid #DDDAD2',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: '8px',
-            }}
-          >
+          <div className="panel__footer-row">
             <Link to="/resume" className="inline-link">
               Update Skills
             </Link>

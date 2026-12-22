@@ -384,8 +384,8 @@ export function ProofPage() {
                   {meta.label}{' '}
                   <span className="state-row__meta">({meta.weightPercent})</span>
                 </span>
-                <span className="font-mono" style={{ fontSize: '12px', color: '#42413D' }}>
-                  {raw} / 100 · <span style={{ color: '#8B0000' }}>+{contribution.toFixed(1)} pts</span>
+                <span className="font-mono text-secondary" style={{ fontSize: '12px' }}>
+                  {raw} / 100 · <span className="text-accent-strong">+{contribution.toFixed(1)} pts</span>
                 </span>
               </div>
             );
@@ -404,13 +404,13 @@ export function ProofPage() {
         <div className="flow-list">
           <div className="state-row">
             <span className="state-row__title">Storage Key</span>
-            <span className="font-mono" style={{ fontSize: '12px', color: '#8B0000' }}>
+            <span className="font-mono text-accent-strong" style={{ fontSize: '12px' }}>
               {storageKey}
             </span>
           </div>
           <div className="state-row">
             <span className="state-row__title">Keys Detected in localStorage</span>
-            <span className="font-mono" style={{ fontSize: '12px', color: '#42413D' }}>
+            <span className="font-mono text-secondary" style={{ fontSize: '12px' }}>
               {storageKeys.length > 0 ? storageKeys.join(', ') : 'none'}
             </span>
           </div>
@@ -420,7 +420,7 @@ export function ProofPage() {
           </div>
           <div className="state-row">
             <span className="state-row__title">Last Activity (ISO)</span>
-            <span className="font-mono" style={{ fontSize: '12px', color: '#42413D' }}>
+            <span className="font-mono text-secondary" style={{ fontSize: '12px' }}>
               {state.lastActivity}
             </span>
           </div>
@@ -451,7 +451,7 @@ export function ProofPage() {
                   </Link>
                 </td>
                 <td>{item.title}</td>
-                <td style={{ textTransform: 'capitalize', color: '#42413D' }}>
+                <td className="text-secondary" style={{ textTransform: 'capitalize' }}>
                   {item.group}
                 </td>
                 <td>

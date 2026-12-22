@@ -1,11 +1,124 @@
-import type { PlacementSuiteState } from '../types/suite';
+import type {
+  PlacementSuiteState,
+  ResumeData,
+  ResumeTemplate,
+} from '../types/suite';
 import { computeDeterministicAtsScore } from '../store/skillEngine';
-import { computeJdFinalScore, computeReadinessScore } from '../store/suiteReadiness';
+import {
+  computeJdFinalScore,
+  computeReadinessScore,
+} from '../store/suiteReadiness';
 
 export const STORAGE_KEY = 'placementSuiteState';
 
 export function nowIso(): string {
   return new Date().toISOString();
+}
+
+export function createEmptyResumeData(
+  template: ResumeTemplate = 'Classic',
+  themeColor = '#2563EB',
+): ResumeData {
+  return {
+    personalInfo: {
+      name: '',
+      email: '',
+      phone: '',
+      location: '',
+      github: '',
+      linkedin: '',
+    },
+    summary: '',
+    education: [],
+    experience: [],
+    projects: [],
+    skills: {
+      technical: [],
+      soft: [],
+      tools: [],
+    },
+    template,
+    themeColor,
+    atsScore: 0,
+  };
+}
+
+export function createSampleResumeData(
+  template: ResumeTemplate = 'Classic',
+  themeColor = '#2563EB',
+): ResumeData {
+  const draft: ResumeData = {
+    personalInfo: {
+      name: 'Aarav Mehta',
+      email: 'aarav.mehta@example.com',
+      phone: '+91 98765 43210',
+      location: 'Bengaluru, India',
+      github: 'https://github.com/aaravmehta-dev',
+      linkedin: 'https://linkedin.com/in/aaravmehta-dev',
+    },
+    summary:
+      'Final-year Computer Science graduate focused on TypeScript, React, and scalable Node.js APIs with shipped internship features serving 20k+ monthly active users.',
+    education: [
+      {
+        id: 'edu-1',
+        institution: 'RV College of Engineering',
+        degree: 'B.E. in Computer Science',
+        period: '2022 – 2026',
+        score: '8.7 CGPA',
+      },
+    ],
+    experience: [
+      {
+        id: 'exp-1',
+        company: 'Northstar Commerce',
+        role: 'Software Engineering Intern',
+        period: 'May 2025 – Jul 2025',
+        highlights: [
+          'Reduced checkout bundle size by 28% using route-level code splitting in React.',
+          'Built paginated order audit endpoints backed by indexed PostgreSQL queries.',
+        ],
+      },
+    ],
+    projects: [
+      {
+        id: 'proj-1',
+        name: 'SignalBoard',
+        techStack: ['React', 'TypeScript', 'PostgreSQL', 'Vite'],
+        description:
+          'Real-time job alert aggregator with keyword filtering and saved application queues.',
+        link: 'https://github.com/aaravmehta-dev/signalboard',
+        liveUrl: 'https://signalboard.example.com',
+      },
+      {
+        id: 'proj-2',
+        name: 'ResumeLint CLI',
+        techStack: ['Node.js', 'TypeScript'],
+        description:
+          'Deterministic resume checker evaluating keyword overlap and section hygiene.',
+        link: 'https://github.com/aaravmehta-dev/resumelint',
+      },
+    ],
+    skills: {
+      technical: [
+        'TypeScript',
+        'JavaScript',
+        'React',
+        'Node.js',
+        'PostgreSQL',
+        'HTML/CSS',
+      ],
+      soft: ['Structured Communication', 'Ownership', 'Problem Decomposition'],
+      tools: ['Git', 'Docker', 'Vite', 'Postman', 'Playwright'],
+    },
+    template,
+    themeColor,
+    atsScore: 0,
+  };
+
+  return {
+    ...draft,
+    atsScore: computeDeterministicAtsScore(draft),
+  };
 }
 
 export function createDefaultState(): PlacementSuiteState {
@@ -17,28 +130,7 @@ export function createDefaultState(): PlacementSuiteState {
       minSalary: '',
       workMode: 'Any',
     },
-    resumeData: {
-      personalInfo: {
-        name: '',
-        email: '',
-        phone: '',
-        location: '',
-        github: '',
-        linkedin: '',
-      },
-      summary: '',
-      education: [],
-      experience: [],
-      projects: [],
-      skills: {
-        technical: [],
-        soft: [],
-        tools: [],
-      },
-      template: 'Classic',
-      themeColor: '#8B0000',
-      atsScore: 0,
-    },
+    resumeData: createEmptyResumeData(),
     jobMatches: [],
     applications: [],
     jdAnalyses: [],
@@ -82,66 +174,6 @@ export function createDemoState(): PlacementSuiteState {
     Testing: 'practice' as const,
   };
 
-  const resumeDraft = {
-    personalInfo: {
-      name: 'Aarav Mehta',
-      email: 'aarav.mehta@example.com',
-      phone: '+91 98765 43210',
-      location: 'Bengaluru, India',
-      github: 'github.com/aaravmehta-dev',
-      linkedin: 'linkedin.com/in/aaravmehta-dev',
-    },
-    summary:
-      'Final-year Computer Science graduate focused on TypeScript, React, and scalable Node.js APIs with shipped internship features serving 20k+ monthly active users.',
-    education: [
-      {
-        id: 'edu-1',
-        institution: 'RV College of Engineering',
-        degree: 'B.E. in Computer Science',
-        period: '2022 – 2026',
-        score: '8.7 CGPA',
-      },
-    ],
-    experience: [
-      {
-        id: 'exp-1',
-        company: 'Northstar Commerce',
-        role: 'Software Engineering Intern',
-        period: 'May 2025 – Jul 2025',
-        highlights: [
-          'Reduced checkout bundle size by 28% using route-level code splitting in React.',
-          'Built paginated order audit endpoints backed by indexed PostgreSQL queries.',
-        ],
-      },
-    ],
-    projects: [
-      {
-        id: 'proj-1',
-        name: 'SignalBoard',
-        techStack: ['React', 'TypeScript', 'PostgreSQL', 'Vite'],
-        description:
-          'Real-time job alert aggregator with keyword filtering and saved application queues.',
-        link: 'github.com/aaravmehta-dev/signalboard',
-      },
-      {
-        id: 'proj-2',
-        name: 'ResumeLint CLI',
-        techStack: ['Node.js', 'TypeScript'],
-        description:
-          'Deterministic resume checker evaluating keyword overlap and section hygiene.',
-        link: 'github.com/aaravmehta-dev/resumelint',
-      },
-    ],
-    skills: {
-      technical: ['TypeScript', 'JavaScript', 'React', 'Node.js', 'PostgreSQL', 'HTML/CSS'],
-      soft: ['Structured Communication', 'Ownership', 'Problem Decomposition'],
-      tools: ['Git', 'Docker', 'Vite', 'Postman', 'Playwright'],
-    },
-    template: 'Classic' as const,
-    themeColor: '#8B0000',
-    atsScore: 0,
-  };
-
   const base: Omit<PlacementSuiteState, 'readinessScore'> = {
     preferences: {
       targetRoles: ['Full-Stack Engineer', 'Frontend Engineer', 'SDE-1'],
@@ -149,10 +181,7 @@ export function createDemoState(): PlacementSuiteState {
       minSalary: '12 LPA',
       workMode: 'Hybrid',
     },
-    resumeData: {
-      ...resumeDraft,
-      atsScore: computeDeterministicAtsScore(resumeDraft),
-    },
+    resumeData: createSampleResumeData(),
     jobMatches: [
       {
         id: 'job-1',
@@ -211,7 +240,8 @@ export function createDemoState(): PlacementSuiteState {
         role: 'Associate Full-Stack Engineer',
         stage: 'Interview Scheduled',
         updatedAt: '2026-12-21T11:00:00.000Z',
-        notes: 'Technical round scheduled for Friday covering React state and SQL indexing.',
+        notes:
+          'Technical round scheduled for Friday covering React state and SQL indexing.',
       },
       {
         id: 'app-2',
@@ -220,7 +250,7 @@ export function createDemoState(): PlacementSuiteState {
         role: 'Software Engineer I — Frontend',
         stage: 'Applied',
         updatedAt: '2026-12-20T16:45:00.000Z',
-        notes: 'Submitted tailored Classic resume (ATS 84).',
+        notes: 'Submitted tailored Classic resume (ATS 86).',
       },
       {
         id: 'app-3',
@@ -246,23 +276,67 @@ export function createDemoState(): PlacementSuiteState {
           soft: ['Cross-functional Collaboration'],
         },
         roundMapping: [
-          { round: 'Round 1', focus: 'DSA & JavaScript Fundamentals', duration: '60 min' },
-          { round: 'Round 2', focus: 'React + API Architecture', duration: '60 min' },
-          { round: 'Round 3', focus: 'Hiring Manager & System Trade-offs', duration: '45 min' },
+          {
+            round: 'Round 1',
+            focus: 'DSA & JavaScript Fundamentals',
+            duration: '60 min',
+          },
+          {
+            round: 'Round 2',
+            focus: 'React + API Architecture',
+            duration: '60 min',
+          },
+          {
+            round: 'Round 3',
+            focus: 'Hiring Manager & System Trade-offs',
+            duration: '45 min',
+          },
         ],
         checklist: [
           { id: 'c1', task: 'Revise PostgreSQL composite indexing', done: true },
-          { id: 'c2', task: 'Practice GraphQL schema & N+1 mitigation', done: false },
-          { id: 'c3', task: 'Walk through checkout bundle optimization story', done: true },
+          {
+            id: 'c2',
+            task: 'Practice GraphQL schema & N+1 mitigation',
+            done: false,
+          },
+          {
+            id: 'c3',
+            task: 'Walk through checkout bundle optimization story',
+            done: true,
+          },
         ],
         plan7Days: [
-          { day: 1, focus: 'SQL & Indexing', tasks: ['Explain B-tree vs hash indexes'] },
-          { day: 2, focus: 'React Performance', tasks: ['Memoization & splitting patterns'] },
-          { day: 3, focus: 'GraphQL Basics', tasks: ['Queries, mutations, batching'] },
-          { day: 4, focus: 'System Design Lite', tasks: ['Design merchant ledger feed'] },
+          {
+            day: 1,
+            focus: 'SQL & Indexing',
+            tasks: ['Explain B-tree vs hash indexes'],
+          },
+          {
+            day: 2,
+            focus: 'React Performance',
+            tasks: ['Memoization & splitting patterns'],
+          },
+          {
+            day: 3,
+            focus: 'GraphQL Basics',
+            tasks: ['Queries, mutations, batching'],
+          },
+          {
+            day: 4,
+            focus: 'System Design Lite',
+            tasks: ['Design merchant ledger feed'],
+          },
           { day: 5, focus: 'DSA Drill', tasks: ['Hashmaps, intervals, BFS'] },
-          { day: 6, focus: 'Behavioral Prep', tasks: ['Structure 3 STAR stories'] },
-          { day: 7, focus: 'Mock Review', tasks: ['Timed full round simulation'] },
+          {
+            day: 6,
+            focus: 'Behavioral Prep',
+            tasks: ['Structure 3 STAR stories'],
+          },
+          {
+            day: 7,
+            focus: 'Mock Review',
+            tasks: ['Timed full round simulation'],
+          },
         ],
         questions: [
           'How do you avoid unnecessary re-renders in large React tables?',
@@ -288,20 +362,60 @@ export function createDemoState(): PlacementSuiteState {
         },
         roundMapping: [
           { round: 'Round 1', focus: 'Node.js & API Design', duration: '60 min' },
-          { round: 'Round 2', focus: 'Debugging & Reliability', duration: '60 min' },
+          {
+            round: 'Round 2',
+            focus: 'Debugging & Reliability',
+            duration: '60 min',
+          },
         ],
         checklist: [
-          { id: 'c4', task: 'Review idempotent REST endpoint design', done: true },
-          { id: 'c5', task: 'Write sample multi-stage Dockerfile', done: false },
+          {
+            id: 'c4',
+            task: 'Review idempotent REST endpoint design',
+            done: true,
+          },
+          {
+            id: 'c5',
+            task: 'Write sample multi-stage Dockerfile',
+            done: false,
+          },
         ],
         plan7Days: [
-          { day: 1, focus: 'REST Contracts', tasks: ['Pagination & error codes'] },
-          { day: 2, focus: 'Docker Basics', tasks: ['Layer caching & healthchecks'] },
-          { day: 3, focus: 'Testing', tasks: ['Integration tests with mocked DB'] },
-          { day: 4, focus: 'Node Event Loop', tasks: ['Async error handling'] },
-          { day: 5, focus: 'Observability', tasks: ['Structured logging'] },
-          { day: 6, focus: 'SQL Practice', tasks: ['Transactions & isolation levels'] },
-          { day: 7, focus: 'Final Review', tasks: ['Revisit weak checklist items'] },
+          {
+            day: 1,
+            focus: 'REST Contracts',
+            tasks: ['Pagination & error codes'],
+          },
+          {
+            day: 2,
+            focus: 'Docker Basics',
+            tasks: ['Layer caching & healthchecks'],
+          },
+          {
+            day: 3,
+            focus: 'Testing',
+            tasks: ['Integration tests with mocked DB'],
+          },
+          {
+            day: 4,
+            focus: 'Node Event Loop',
+            tasks: ['Async error handling'],
+          },
+          {
+            day: 5,
+            focus: 'Observability',
+            tasks: ['Structured logging'],
+          },
+          {
+            day: 6,
+            focus: 'SQL Practice',
+            tasks: ['Transactions & isolation levels'],
+          },
+          {
+            day: 7,
+            focus: 'Final Review',
+            tasks: ['Revisit weak checklist items'],
+          },
         ],
         questions: [
           'How do you design an idempotent retry-safe API endpoint?',

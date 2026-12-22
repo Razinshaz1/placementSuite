@@ -52,6 +52,7 @@ export interface ProjectEntry {
   techStack: string[];
   description: string;
   link?: string;
+  liveUrl?: string;
 }
 
 export interface ResumeSkills {

@@ -38,6 +38,50 @@ function createId(prefix: string): string {
   return `${prefix}-${random}`;
 }
 
+function skillsSignature(skills: ResumeSkills): string {
+  return JSON.stringify([
+    skills.technical.map((s) => s.trim().toLowerCase()),
+    skills.tools.map((s) => s.trim().toLowerCase()),
+    skills.soft.map((s) => s.trim().toLowerCase()),
+  ]);
+}
+
+function syncAnalysesWithSkills(
+  analyses: PlacementSuiteState['jdAnalyses'],
+  nextSkills: ResumeSkills,
+  timestamp: string,
+): PlacementSuiteState['jdAnalyses'] {
+  return analyses.map((analysis) => {
+    const explicitList = [
+      ...analysis.extractedSkills.core,
+      ...analysis.extractedSkills.tools,
+      ...analysis.extractedSkills.soft,
+    ];
+    const categorized = extractSkillsByCategory(analysis.jdText, explicitList);
+    const alignment = crossCheckSkillsWithResume(categorized, nextSkills);
+    const nextBaseScore =
+      alignment.allSkills.length === 0
+        ? analysis.baseScore
+        : Math.round(alignment.matchRatio * 100);
+    const nextFinalScore = computeJdFinalScore(
+      nextBaseScore,
+      analysis.skillConfidenceMap,
+    );
+    if (
+      nextBaseScore === analysis.baseScore &&
+      nextFinalScore === analysis.finalScore
+    ) {
+      return analysis;
+    }
+    return {
+      ...analysis,
+      baseScore: nextBaseScore,
+      finalScore: nextFinalScore,
+      updatedAt: timestamp,
+    };
+  });
+}
+
 function finalizeState(
   next: Omit<PlacementSuiteState, 'readinessScore' | 'lastActivity'>,
 ): PlacementSuiteState {
@@ -100,9 +144,20 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
                 ...merged,
                 atsScore: computeDeterministicAtsScore(merged),
               };
+        const didSkillsChange =
+          skillsSignature(prev.resumeData.skills) !==
+          skillsSignature(updatedResume.skills);
+        const nextAnalyses = didSkillsChange
+          ? syncAnalysesWithSkills(
+              prev.jdAnalyses,
+              updatedResume.skills,
+              nowIso(),
+            )
+          : prev.jdAnalyses;
         return finalizeState({
           ...prev,
           resumeData: updatedResume,
+          jdAnalyses: nextAnalyses,
         });
       });
     },
@@ -141,37 +196,11 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
           atsScore: computeDeterministicAtsScore(draftResume),
         };
 
-        const timestamp = nowIso();
-        const nextAnalyses = prev.jdAnalyses.map((analysis) => {
-          const explicitList = [
-            ...analysis.extractedSkills.core,
-            ...analysis.extractedSkills.tools,
-            ...analysis.extractedSkills.soft,
-          ];
-          const categorized = extractSkillsByCategory(
-            analysis.jdText,
-            explicitList,
-          );
-          const alignment = crossCheckSkillsWithResume(categorized, nextSkills);
-          const usesSkill = alignment.allSkills.some(
-            (s) => s.toLowerCase() === normalized,
-          );
-          if (!usesSkill) return analysis;
-
-          const nextBaseScore =
-            alignment.allSkills.length === 0
-              ? analysis.baseScore
-              : Math.round(alignment.matchRatio * 100);
-          return {
-            ...analysis,
-            baseScore: nextBaseScore,
-            finalScore: computeJdFinalScore(
-              nextBaseScore,
-              analysis.skillConfidenceMap,
-            ),
-            updatedAt: timestamp,
-          };
-        });
+        const nextAnalyses = syncAnalysesWithSkills(
+          prev.jdAnalyses,
+          nextSkills,
+          nowIso(),
+        );
 
         return finalizeState({
           ...prev,

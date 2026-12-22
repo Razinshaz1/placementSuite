@@ -91,6 +91,7 @@ function sanitizeProjects(raw: unknown): ProjectEntry[] {
     techStack: asStringArray(entry.techStack),
     description: asString(entry.description),
     link: typeof entry.link === 'string' ? entry.link : undefined,
+    liveUrl: typeof entry.liveUrl === 'string' ? entry.liveUrl : undefined,
   }));
 }
 

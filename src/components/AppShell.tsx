@@ -102,13 +102,13 @@ export function AppShell() {
   return (
     <div className="shell">
       <div
-        className={sidebarOpen ? 'sidebar-backdrop sidebar-backdrop--open' : 'sidebar-backdrop'}
+        className={sidebarOpen ? 'sidebar-backdrop sidebar-backdrop--open no-print' : 'sidebar-backdrop no-print'}
         onClick={() => setSidebarOpenForPath(null)}
         aria-hidden="true"
       />
 
       <aside
-        className={sidebarOpen ? 'sidebar sidebar--open' : 'sidebar'}
+        className={sidebarOpen ? 'sidebar sidebar--open no-print' : 'sidebar no-print'}
         aria-label="Primary navigation"
       >
         <div className="sidebar__header">
@@ -179,7 +179,7 @@ export function AppShell() {
       </aside>
 
       <div className="main-area">
-        <header className="topbar">
+        <header className="topbar no-print">
           <div className="topbar__left">
             <button
               type="button"
@@ -227,8 +227,8 @@ export function AppShell() {
           <Outlet />
         </main>
 
-        <footer className="workspace-footer">
-          <span>The Placement Suite · KodNest Premium Design System</span>
+        <footer className="workspace-footer no-print">
+          <span>The Placement Suite · Unified Placement OS</span>
           <div className="workspace-footer__links">
             <Link to="/settings">Settings</Link>
             <Link to="/proof">Proof &amp; Verification</Link>
