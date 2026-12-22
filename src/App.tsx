@@ -19,6 +19,7 @@ export default function App() {
         <Route path="/resume" element={<ResumePage />} />
         <Route path="/applications" element={<ApplicationsPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/setting" element={<Navigate to="/settings" replace />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/proof" element={<ProofPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

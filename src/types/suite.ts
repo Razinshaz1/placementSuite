@@ -1,5 +1,7 @@
 export type WorkMode = 'Remote' | 'Hybrid' | 'Onsite' | 'Any';
 
+export type ExperienceLevel = 'Fresher' | '0–1 yrs' | '1–3 yrs' | '3+ yrs';
+
 export type ResumeTemplate = 'Classic' | 'Modern' | 'Minimal';
 
 export type ApplicationStage =
@@ -18,6 +20,7 @@ export interface Preferences {
   targetRoles: string[];
   preferredLocations: string[];
   minSalary: string;
+  experienceLevel: ExperienceLevel;
   workMode: WorkMode;
 }
 
@@ -188,6 +191,7 @@ export type AddJdAnalysisInput = Omit<
 
 export interface PlacementSuiteActions {
   updatePreferences: (patch: Partial<Preferences>) => void;
+  savePreferencesNow: (patch: Partial<Preferences>) => Promise<boolean>;
   updateResumeData: (
     updater: Partial<ResumeData> | ((prev: ResumeData) => ResumeData),
   ) => void;

@@ -2,6 +2,8 @@ import type {
   AddJdAnalysisInput,
   ChecklistItem,
   DayPlanItem,
+  JobMatch,
+  Preferences,
   ResumeData,
   ResumeSkills,
   RoundMappingItem,
@@ -360,6 +362,47 @@ export function computeJobMatchScore(
     resumeSet.has(s.trim().toLowerCase()),
   ).length;
   return Math.max(25, Math.min(100, Math.round((matched / skillsRequired.length) * 100)));
+}
+
+export function computePreferenceAdjustedJobScore(
+  job: Pick<JobMatch, 'title' | 'location' | 'jdText' | 'skillsRequired'>,
+  resumeSkills: ResumeSkills,
+  preferences: Pick<Preferences, 'targetRoles' | 'preferredLocations' | 'workMode'>,
+): number {
+  const skillScore = computeJobMatchScore(job.skillsRequired, resumeSkills);
+  const titleLower = job.title.toLowerCase();
+  const locationLower = job.location.toLowerCase();
+
+  let roleBonus = 0;
+  if (preferences.targetRoles.length > 0) {
+    const matchedRole = preferences.targetRoles.some((role) => {
+      const clean = role.trim().toLowerCase();
+      if (!clean) return false;
+      if (titleLower.includes(clean)) return true;
+      const tokens = clean
+        .split(/[^a-z0-9]+/)
+        .filter((t) => t.length >= 3 && !['the', 'and', 'for'].includes(t));
+      return tokens.length > 0 && tokens.some((token) => titleLower.includes(token));
+    });
+    roleBonus = matchedRole ? 10 : -8;
+  }
+
+  let locationBonus = 0;
+  if (preferences.preferredLocations.length > 0) {
+    const matchedLoc = preferences.preferredLocations.some((loc) => {
+      const clean = loc.trim().toLowerCase();
+      return clean.length > 0 && locationLower.includes(clean);
+    });
+    locationBonus = matchedLoc ? 6 : -4;
+  }
+
+  let modeBonus = 0;
+  if (preferences.workMode !== 'Any') {
+    const modeLower = preferences.workMode.toLowerCase();
+    modeBonus = locationLower.includes(modeLower) ? 4 : -4;
+  }
+
+  return Math.max(20, Math.min(100, Math.round(skillScore + roleBonus + locationBonus + modeBonus)));
 }
 
 function buildRoundMapping(categorized: CategorizedSkills): RoundMappingItem[] {

@@ -2486,6 +2486,55 @@ select:focus-visible {
   outline: none;
 }
 
+.tag-input-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.tag-input-row .tag-input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Settings Controls */
+.mode-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mode-pill {
+  padding: 8px 16px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border-strong);
+  background-color: var(--color-surface);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-ink-secondary);
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.mode-pill:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.mode-pill--active {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent);
+  color: #FFFFFF;
+}
+
+.settings-save-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+}
+
 /* Sticky Live A4 Preview Pane */
 .resume-preview-pane {
   position: sticky;

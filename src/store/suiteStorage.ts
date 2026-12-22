@@ -6,6 +6,7 @@ import type {
   DayPlanItem,
   EducationEntry,
   ExperienceEntry,
+  ExperienceLevel,
   JdAnalysis,
   JdExtractedSkills,
   JobMatch,
@@ -23,6 +24,12 @@ import type {
 import { computeJdFinalScore, computeReadinessScore } from './suiteReadiness';
 
 const WORK_MODES = new Set<WorkMode>(['Remote', 'Hybrid', 'Onsite', 'Any']);
+const EXPERIENCE_LEVELS = new Set<ExperienceLevel>([
+  'Fresher',
+  '0–1 yrs',
+  '1–3 yrs',
+  '3+ yrs',
+]);
 const RESUME_TEMPLATES = new Set<ResumeTemplate>(['Classic', 'Modern', 'Minimal']);
 const APPLICATION_STAGES = new Set<ApplicationStage>([
   'Saved',
@@ -53,10 +60,14 @@ function asStringArray(value: unknown): string[] {
 function sanitizePreferences(raw: unknown, fallback: Preferences): Preferences {
   if (!isRecord(raw)) return fallback;
   const workMode = asString(raw.workMode) as WorkMode;
+  const experienceLevel = asString(raw.experienceLevel) as ExperienceLevel;
   return {
     targetRoles: asStringArray(raw.targetRoles),
     preferredLocations: asStringArray(raw.preferredLocations),
     minSalary: asString(raw.minSalary, fallback.minSalary),
+    experienceLevel: EXPERIENCE_LEVELS.has(experienceLevel)
+      ? experienceLevel
+      : fallback.experienceLevel,
     workMode: WORK_MODES.has(workMode) ? workMode : fallback.workMode,
   };
 }

@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent } from 'react';
-import { X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 
 interface TagInputProps {
   id: string;
@@ -7,6 +7,7 @@ interface TagInputProps {
   tags: string[];
   placeholder: string;
   onChange: (nextTags: string[]) => void;
+  showAddButton?: boolean;
 }
 
 export function TagInput({
@@ -15,6 +16,7 @@ export function TagInput({
   tags,
   placeholder,
   onChange,
+  showAddButton = false,
 }: TagInputProps) {
   const [draft, setDraft] = useState('');
 
@@ -60,30 +62,42 @@ export function TagInput({
       <label htmlFor={id} className="field__label">
         {label} ({tags.length})
       </label>
-      <div className="tag-input">
-        {tags.map((tag, idx) => (
-          <span key={`${tag}-${idx}`} className="tag-input__chip">
-            <span>{tag}</span>
-            <button
-              type="button"
-              className="tag-input__remove"
-              onClick={() => removeTag(idx)}
-              aria-label={`Remove ${tag}`}
-            >
-              <X size={12} strokeWidth={2.2} aria-hidden="true" />
-            </button>
-          </span>
-        ))}
-        <input
-          id={id}
-          type="text"
-          className="tag-input__field"
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={handleKeyDown}
-          onBlur={commitDraft}
-          placeholder={tags.length === 0 ? placeholder : 'Type & press Enter…'}
-        />
+      <div className={showAddButton ? 'tag-input-row' : undefined}>
+        <div className="tag-input">
+          {tags.map((tag, idx) => (
+            <span key={`${tag}-${idx}`} className="tag-input__chip">
+              <span>{tag}</span>
+              <button
+                type="button"
+                className="tag-input__remove"
+                onClick={() => removeTag(idx)}
+                aria-label={`Remove ${tag}`}
+              >
+                <X size={12} strokeWidth={2.2} aria-hidden="true" />
+              </button>
+            </span>
+          ))}
+          <input
+            id={id}
+            type="text"
+            className="tag-input__field"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={handleKeyDown}
+            onBlur={showAddButton ? undefined : commitDraft}
+            placeholder={tags.length === 0 ? placeholder : 'Type & press Enter…'}
+          />
+        </div>
+        {showAddButton ? (
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={commitDraft}
+          >
+            <Plus size={14} strokeWidth={2} aria-hidden="true" />
+            Add
+          </button>
+        ) : null}
       </div>
     </div>
   );

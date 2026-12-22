@@ -88,6 +88,7 @@ function createDefaultState(nowIso) {
       targetRoles: [],
       preferredLocations: [],
       minSalary: '',
+      experienceLevel: 'Fresher',
       workMode: 'Any',
     },
     resumeData: {

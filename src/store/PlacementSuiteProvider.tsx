@@ -30,6 +30,7 @@ import { PlacementSuiteContext } from './placementSuiteContext';
 import { getNotificationSummary } from './notificationEngine';
 import {
   computeDeterministicAtsScore,
+  computePreferenceAdjustedJobScore,
   crossCheckSkillsWithResume,
   extractSkillsByCategory,
   getSkillMetadata,
@@ -189,17 +190,54 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const updatePreferences = useCallback((patch: Partial<Preferences>) => {
-    setState((prev) =>
-      finalizeState({
+  const applyPreferencesUpdate = useCallback(
+    (prev: PlacementSuiteState, patch: Partial<Preferences>): PlacementSuiteState => {
+      const nextPreferences: Preferences = {
+        ...prev.preferences,
+        ...patch,
+      };
+      const nextJobMatches = prev.jobMatches.map((job) => ({
+        ...job,
+        matchScore: computePreferenceAdjustedJobScore(
+          job,
+          prev.resumeData.skills,
+          nextPreferences,
+        ),
+      }));
+      return finalizeState({
         ...prev,
-        preferences: {
-          ...prev.preferences,
-          ...patch,
-        },
-      }),
-    );
-  }, []);
+        preferences: nextPreferences,
+        jobMatches: nextJobMatches,
+      });
+    },
+    [],
+  );
+
+  const updatePreferences = useCallback(
+    (patch: Partial<Preferences>) => {
+      setState((prev) => applyPreferencesUpdate(prev, patch));
+    },
+    [applyPreferencesUpdate],
+  );
+
+  const savePreferencesNow = useCallback(
+    async (patch: Partial<Preferences>): Promise<boolean> => {
+      const nextState = applyPreferencesUpdate(state, patch);
+      if (syncTimerRef.current !== null) {
+        window.clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+      }
+      hasUserMutatedRef.current = true;
+      lastPushedStateRef.current = nextState;
+      persistSuiteState(nextState);
+      setState(nextState);
+      if (!isSupabaseConfigured) {
+        return false;
+      }
+      return upsertCloudSuiteState(nextState);
+    },
+    [applyPreferencesUpdate, state],
+  );
 
   const updateResumeData = useCallback(
     (updater: Partial<ResumeData> | ((prev: ResumeData) => ResumeData)) => {
@@ -555,6 +593,7 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
       notifications: notificationSummary.active,
       dismissedNotificationsCount: notificationSummary.dismissedCount,
       updatePreferences,
+      savePreferencesNow,
       updateResumeData,
       saveJob,
       addApplication,
@@ -577,6 +616,7 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
       hydrationStatus,
       notificationSummary,
       updatePreferences,
+      savePreferencesNow,
       updateResumeData,
       saveJob,
       addApplication,
