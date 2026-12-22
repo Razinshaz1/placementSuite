@@ -1749,6 +1749,128 @@ a:focus-visible {
 }
 
 /* ==========================================================================
+   Applications Pipeline System (Step 6)
+   ========================================================================== */
+
+.filter-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.filter-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 6px var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  font-size: 13px;
+  color: var(--color-ink-secondary);
+  transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+}
+
+.filter-tab:hover {
+  border-color: var(--color-border-strong);
+  color: var(--color-ink);
+}
+
+.filter-tab--active {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent-tint);
+  color: var(--color-ink);
+  font-weight: 500;
+}
+
+.filter-tab__count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-ink-muted);
+}
+
+.filter-tab--active .filter-tab__count {
+  color: var(--color-accent);
+}
+
+.app-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.app-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.app-card__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.app-card__footer {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.stage-select-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.stage-select {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--color-ink);
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  padding: 6px var(--space-2);
+  cursor: pointer;
+}
+
+.stage-select:focus {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+  border-color: var(--color-accent);
+}
+
+.btn-remove {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px var(--space-2);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-ink-secondary);
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  transition: border-color 0.12s ease, color 0.12s ease;
+}
+
+.btn-remove:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+/* ==========================================================================
    Responsive Breakpoints
    ========================================================================== */
 
@@ -1876,7 +1998,8 @@ a:focus-visible {
   }
 
   .job-card__top,
-  .missing-skill-row__top {
+  .missing-skill-row__top,
+  .app-card__top {
     flex-direction: column;
     align-items: flex-start;
   }

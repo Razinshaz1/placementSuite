@@ -181,6 +181,8 @@ export interface PlacementSuiteActions {
     stage: ApplicationStage,
     notes?: string,
   ) => void;
+  updateApplicationNotes: (applicationId: string, notes: string) => void;
+  removeApplication: (applicationId: string) => void;
   addJdAnalysis: (analysis: AddJdAnalysisInput) => void;
   updateJdSkillConfidence: (
     analysisId: string,

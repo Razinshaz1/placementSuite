@@ -250,6 +250,48 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const updateApplicationNotes = useCallback(
+    (applicationId: string, notes: string) => {
+      setState((prev) => {
+        const target = prev.applications.find((app) => app.id === applicationId);
+        if (!target) return prev;
+        const timestamp = nowIso();
+        const nextApplications = prev.applications.map((app) =>
+          app.id === applicationId
+            ? { ...app, notes, updatedAt: timestamp }
+            : app,
+        );
+
+        return finalizeState({
+          ...prev,
+          applications: nextApplications,
+        });
+      });
+    },
+    [],
+  );
+
+  const removeApplication = useCallback((applicationId: string) => {
+    setState((prev) => {
+      const target = prev.applications.find((app) => app.id === applicationId);
+      if (!target) return prev;
+      const nextApplications = prev.applications.filter(
+        (app) => app.id !== applicationId,
+      );
+      const nextJobs = target.jobId
+        ? prev.jobMatches.map((job) =>
+            job.id === target.jobId ? { ...job, status: 'New' } : job,
+          )
+        : prev.jobMatches;
+
+      return finalizeState({
+        ...prev,
+        applications: nextApplications,
+        jobMatches: nextJobs,
+      });
+    });
+  }, []);
+
   const addJdAnalysis = useCallback((input: AddJdAnalysisInput) => {
     setState((prev) => {
       const timestamp = nowIso();
@@ -347,6 +389,8 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
       saveJob,
       addApplication,
       updateApplicationStage,
+      updateApplicationNotes,
+      removeApplication,
       addJdAnalysis,
       updateJdSkillConfidence,
       toggleJdChecklistItem,
@@ -362,6 +406,8 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
       saveJob,
       addApplication,
       updateApplicationStage,
+      updateApplicationNotes,
+      removeApplication,
       addJdAnalysis,
       updateJdSkillConfidence,
       toggleJdChecklistItem,

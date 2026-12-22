@@ -12,7 +12,7 @@ import {
   extractSkillsByCategory,
 } from './skillEngine';
 
-const STAGE_PROGRESS_POINTS: Record<ApplicationStage, number> = {
+export const STAGE_PROGRESS_POINTS: Record<ApplicationStage, number> = {
   Saved: 20,
   Applied: 45,
   'Interview Scheduled': 70,
