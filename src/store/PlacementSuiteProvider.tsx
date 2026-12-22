@@ -12,6 +12,8 @@ import type {
   JobMatch,
   PlacementSuiteState,
   Preferences,
+  ProofData,
+  ProofModuleKey,
   ResumeData,
   ResumeSkills,
   SkillConfidence,
@@ -400,6 +402,36 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const updateProofLinks = useCallback(
+    (patch: Partial<Pick<ProofData, 'deploymentUrl' | 'githubUrl'>>) => {
+      setState((prev) =>
+        finalizeState({
+          ...prev,
+          proof: {
+            ...prev.proof,
+            ...patch,
+          },
+        }),
+      );
+    },
+    [],
+  );
+
+  const toggleProofCheck = useCallback((key: ProofModuleKey) => {
+    setState((prev) =>
+      finalizeState({
+        ...prev,
+        proof: {
+          ...prev.proof,
+          manualChecks: {
+            ...prev.proof.manualChecks,
+            [key]: !prev.proof.manualChecks[key],
+          },
+        },
+      }),
+    );
+  }, []);
+
   const resetSuiteData = useCallback(() => {
     setState(createDefaultState());
     setHydrationStatus('default');
@@ -435,6 +467,8 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
       addSkillToResume,
       dismissNotification,
       restoreDismissedNotifications,
+      updateProofLinks,
+      toggleProofCheck,
       resetSuiteData,
       loadDemoData,
     }),
@@ -455,6 +489,8 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
       addSkillToResume,
       dismissNotification,
       restoreDismissedNotifications,
+      updateProofLinks,
+      toggleProofCheck,
       resetSuiteData,
       loadDemoData,
     ],

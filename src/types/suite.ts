@@ -148,6 +148,20 @@ export interface ReadinessScore {
   breakdown: ReadinessBreakdown;
 }
 
+export type ProofModuleKey =
+  | 'jobTracker'
+  | 'jdAnalyzer'
+  | 'resumeBuilder'
+  | 'unifiedDashboard'
+  | 'applicationPipeline'
+  | 'placementScore';
+
+export interface ProofData {
+  deploymentUrl: string;
+  githubUrl: string;
+  manualChecks: Record<ProofModuleKey, boolean>;
+}
+
 export interface PlacementSuiteState {
   preferences: Preferences;
   resumeData: ResumeData;
@@ -156,6 +170,7 @@ export interface PlacementSuiteState {
   jdAnalyses: JdAnalysis[];
   readinessScore: ReadinessScore;
   dismissedNotificationIds: string[];
+  proof: ProofData;
   lastActivity: string;
 }
 
@@ -194,6 +209,10 @@ export interface PlacementSuiteActions {
   addSkillToResume: (skill: string, bucket?: keyof ResumeSkills) => void;
   dismissNotification: (notificationId: string) => void;
   restoreDismissedNotifications: () => void;
+  updateProofLinks: (
+    patch: Partial<Pick<ProofData, 'deploymentUrl' | 'githubUrl'>>,
+  ) => void;
+  toggleProofCheck: (key: ProofModuleKey) => void;
   resetSuiteData: () => void;
   loadDemoData: () => void;
 }

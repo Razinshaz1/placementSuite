@@ -43,6 +43,18 @@ export function createDefaultState(): PlacementSuiteState {
     applications: [],
     jdAnalyses: [],
     dismissedNotificationIds: [],
+    proof: {
+      deploymentUrl: '',
+      githubUrl: '',
+      manualChecks: {
+        jobTracker: false,
+        jdAnalyzer: false,
+        resumeBuilder: false,
+        unifiedDashboard: false,
+        applicationPipeline: false,
+        placementScore: false,
+      },
+    },
     lastActivity: timestamp,
   };
 
@@ -302,6 +314,18 @@ export function createDemoState(): PlacementSuiteState {
       },
     ],
     dismissedNotificationIds: [],
+    proof: {
+      deploymentUrl: '',
+      githubUrl: 'https://github.com/Razinshaz1/placementSuite',
+      manualChecks: {
+        jobTracker: false,
+        jdAnalyzer: false,
+        resumeBuilder: false,
+        unifiedDashboard: false,
+        applicationPipeline: false,
+        placementScore: false,
+      },
+    },
     lastActivity: timestamp,
   };
 

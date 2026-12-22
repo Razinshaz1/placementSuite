@@ -12,6 +12,7 @@ import type {
   PlacementSuiteState,
   Preferences,
   ProjectEntry,
+  ProofData,
   ResumeData,
   ResumeTemplate,
   RoundMappingItem,
@@ -225,6 +226,23 @@ function sanitizeJdAnalyses(raw: unknown): JdAnalysis[] {
   });
 }
 
+function sanitizeProofData(raw: unknown, fallback: ProofData): ProofData {
+  if (!isRecord(raw)) return fallback;
+  const checks = isRecord(raw.manualChecks) ? raw.manualChecks : {};
+  return {
+    deploymentUrl: asString(raw.deploymentUrl, fallback.deploymentUrl),
+    githubUrl: asString(raw.githubUrl, fallback.githubUrl),
+    manualChecks: {
+      jobTracker: Boolean(checks.jobTracker),
+      jdAnalyzer: Boolean(checks.jdAnalyzer),
+      resumeBuilder: Boolean(checks.resumeBuilder),
+      unifiedDashboard: Boolean(checks.unifiedDashboard),
+      applicationPipeline: Boolean(checks.applicationPipeline),
+      placementScore: Boolean(checks.placementScore),
+    },
+  };
+}
+
 export function hydrateSuiteState(): {
   state: PlacementSuiteState;
   status: StorageHydrationStatus;
@@ -260,6 +278,7 @@ export function hydrateSuiteState(): {
       applications: sanitizeApplications(parsed.applications),
       jdAnalyses: sanitizeJdAnalyses(parsed.jdAnalyses),
       dismissedNotificationIds: asStringArray(parsed.dismissedNotificationIds),
+      proof: sanitizeProofData(parsed.proof, defaults.proof),
       lastActivity: asString(parsed.lastActivity, defaults.lastActivity),
     };
 

@@ -166,7 +166,7 @@ export function AppShell() {
         <div className="sidebar__footer">
           <div className="shell-status">
             <span className="shell-status__dot" aria-hidden="true" />
-            <span>Step 5 · Placement Score</span>
+            <span>Step 8 · Final Ship</span>
           </div>
           <div className="shell-status__meta">
             Key: <span className="font-mono">{storageKey}</span>
