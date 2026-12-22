@@ -13,10 +13,17 @@ import type {
   PlacementSuiteState,
   Preferences,
   ResumeData,
+  ResumeSkills,
   SkillConfidence,
   StorageHydrationStatus,
 } from '../types/suite';
 import { PlacementSuiteContext } from './placementSuiteContext';
+import {
+  computeDeterministicAtsScore,
+  crossCheckSkillsWithResume,
+  extractSkillsByCategory,
+  getSkillMetadata,
+} from './skillEngine';
 import { computeJdFinalScore, computeReadinessScore } from './suiteReadiness';
 import { hydrateSuiteState, persistSuiteState } from './suiteStorage';
 
@@ -72,13 +79,94 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
   const updateResumeData = useCallback(
     (updater: Partial<ResumeData> | ((prev: ResumeData) => ResumeData)) => {
       setState((prev) => {
-        const updatedResume =
+        const merged =
           typeof updater === 'function'
             ? updater(prev.resumeData)
             : { ...prev.resumeData, ...updater };
+        const updatedResume =
+          typeof updater === 'object' && typeof updater.atsScore === 'number'
+            ? merged
+            : {
+                ...merged,
+                atsScore: computeDeterministicAtsScore(merged),
+              };
         return finalizeState({
           ...prev,
           resumeData: updatedResume,
+        });
+      });
+    },
+    [],
+  );
+
+  const addSkillToResume = useCallback(
+    (rawSkill: string, explicitBucket?: keyof ResumeSkills) => {
+      const skill = rawSkill.trim();
+      if (!skill) return;
+
+      setState((prev) => {
+        const normalized = skill.toLowerCase();
+        const existingAll = [
+          ...prev.resumeData.skills.technical,
+          ...prev.resumeData.skills.soft,
+          ...prev.resumeData.skills.tools,
+        ].map((item) => item.trim().toLowerCase());
+
+        if (existingAll.includes(normalized)) {
+          return prev;
+        }
+
+        const bucket = explicitBucket ?? getSkillMetadata(skill).bucket;
+        const nextSkills: ResumeSkills = {
+          ...prev.resumeData.skills,
+          [bucket]: [...prev.resumeData.skills[bucket], skill],
+        };
+
+        const draftResume: ResumeData = {
+          ...prev.resumeData,
+          skills: nextSkills,
+        };
+        const nextResume: ResumeData = {
+          ...draftResume,
+          atsScore: computeDeterministicAtsScore(draftResume),
+        };
+
+        const timestamp = nowIso();
+        const nextAnalyses = prev.jdAnalyses.map((analysis) => {
+          const explicitList = [
+            ...analysis.extractedSkills.core,
+            ...analysis.extractedSkills.tools,
+            ...analysis.extractedSkills.soft,
+          ];
+          const categorized = extractSkillsByCategory(
+            analysis.jdText,
+            explicitList,
+          );
+          const alignment = crossCheckSkillsWithResume(categorized, nextSkills);
+          const usesSkill = alignment.allSkills.some(
+            (s) => s.toLowerCase() === normalized,
+          );
+          if (!usesSkill) return analysis;
+
+          const nextBaseScore =
+            alignment.allSkills.length === 0
+              ? analysis.baseScore
+              : Math.round(alignment.matchRatio * 100);
+          return {
+            ...analysis,
+            baseScore: nextBaseScore,
+            finalScore: computeJdFinalScore(
+              nextBaseScore,
+              analysis.skillConfidenceMap,
+            ),
+            updatedAt: timestamp,
+          };
+        });
+
+        return finalizeState({
+          ...prev,
+          resumeData: nextResume,
+          jdAnalyses: nextAnalyses,
         });
       });
     },
@@ -237,6 +325,7 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
       updateApplicationStage,
       addJdAnalysis,
       updateJdSkillConfidence,
+      addSkillToResume,
       resetSuiteData,
       loadDemoData,
     }),
@@ -250,6 +339,7 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
       updateApplicationStage,
       addJdAnalysis,
       updateJdSkillConfidence,
+      addSkillToResume,
       resetSuiteData,
       loadDemoData,
     ],

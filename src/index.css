@@ -1432,6 +1432,216 @@ a:focus-visible {
 }
 
 /* ==========================================================================
+   Cross-Module Automation (Step 4: /jobs & /analyze)
+   ========================================================================== */
+
+.suite-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.field__label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+}
+
+.field__input,
+.field__textarea {
+  width: 100%;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-ink);
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  padding: var(--space-1) var(--space-2);
+  resize: vertical;
+}
+
+.field__input:focus,
+.field__textarea:focus {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+  border-color: var(--color-accent);
+  background-color: var(--color-surface);
+}
+
+.job-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.job-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.job-card__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.job-card__heading {
+  min-width: 0;
+}
+
+.job-card__title {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--color-ink);
+  margin: 0;
+}
+
+.job-card__meta {
+  font-size: 13px;
+  color: var(--color-ink-muted);
+  margin: 4px 0 0 0;
+}
+
+.job-card__badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}
+
+.job-card__jd {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--color-ink-secondary);
+  max-width: var(--measure-max);
+  margin: 0;
+}
+
+.job-card__footer {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.job-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.quick-pick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-bottom: var(--space-2);
+  margin-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.category-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.category-box {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg);
+  padding: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.inline-notice {
+  background-color: var(--color-accent-tint);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-sm);
+  padding: var(--space-1) var(--space-2);
+  margin-bottom: var(--space-2);
+  font-size: 13px;
+  color: var(--color-ink);
+}
+
+.missing-skill-row {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.missing-skill-row:first-child {
+  padding-top: 0;
+}
+
+.missing-skill-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.missing-skill-row__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.missing-skill-row__suggestion {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-ink-secondary);
+  margin: 0;
+  padding-left: var(--space-1);
+  border-left: 2px solid var(--color-border-strong);
+}
+
+.confidence-toggle {
+  display: inline-flex;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.toggle-pill {
+  padding: 4px var(--space-1);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-ink-secondary);
+  background-color: var(--color-bg);
+}
+
+.toggle-pill--active {
+  background-color: var(--color-accent);
+  color: var(--color-bg);
+}
+
+/* ==========================================================================
    Responsive Breakpoints
    ========================================================================== */
 
@@ -1556,6 +1766,16 @@ a:focus-visible {
   .action-banner {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .job-card__top,
+  .missing-skill-row__top {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .category-grid {
+    grid-template-columns: 1fr;
   }
 
   .job-row {

@@ -187,6 +187,7 @@ export interface PlacementSuiteActions {
     skill: string,
     confidence: SkillConfidence,
   ) => void;
+  addSkillToResume: (skill: string, bucket?: keyof ResumeSkills) => void;
   resetSuiteData: () => void;
   loadDemoData: () => void;
 }

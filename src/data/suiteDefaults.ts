@@ -1,4 +1,5 @@
 import type { PlacementSuiteState } from '../types/suite';
+import { computeDeterministicAtsScore } from '../store/skillEngine';
 import { computeJdFinalScore, computeReadinessScore } from '../store/suiteReadiness';
 
 export const STORAGE_KEY = 'placementSuiteState';
@@ -68,6 +69,66 @@ export function createDemoState(): PlacementSuiteState {
     Testing: 'practice' as const,
   };
 
+  const resumeDraft = {
+    personalInfo: {
+      name: 'Aarav Mehta',
+      email: 'aarav.mehta@example.com',
+      phone: '+91 98765 43210',
+      location: 'Bengaluru, India',
+      github: 'github.com/aaravmehta-dev',
+      linkedin: 'linkedin.com/in/aaravmehta-dev',
+    },
+    summary:
+      'Final-year Computer Science graduate focused on TypeScript, React, and scalable Node.js APIs with shipped internship features serving 20k+ monthly active users.',
+    education: [
+      {
+        id: 'edu-1',
+        institution: 'RV College of Engineering',
+        degree: 'B.E. in Computer Science',
+        period: '2022 – 2026',
+        score: '8.7 CGPA',
+      },
+    ],
+    experience: [
+      {
+        id: 'exp-1',
+        company: 'Northstar Commerce',
+        role: 'Software Engineering Intern',
+        period: 'May 2025 – Jul 2025',
+        highlights: [
+          'Reduced checkout bundle size by 28% using route-level code splitting in React.',
+          'Built paginated order audit endpoints backed by indexed PostgreSQL queries.',
+        ],
+      },
+    ],
+    projects: [
+      {
+        id: 'proj-1',
+        name: 'SignalBoard',
+        techStack: ['React', 'TypeScript', 'PostgreSQL', 'Vite'],
+        description:
+          'Real-time job alert aggregator with keyword filtering and saved application queues.',
+        link: 'github.com/aaravmehta-dev/signalboard',
+      },
+      {
+        id: 'proj-2',
+        name: 'ResumeLint CLI',
+        techStack: ['Node.js', 'TypeScript'],
+        description:
+          'Deterministic resume checker evaluating keyword overlap and section hygiene.',
+        link: 'github.com/aaravmehta-dev/resumelint',
+      },
+    ],
+    skills: {
+      technical: ['TypeScript', 'JavaScript', 'React', 'Node.js', 'PostgreSQL', 'HTML/CSS'],
+      soft: ['Structured Communication', 'Ownership', 'Problem Decomposition'],
+      tools: ['Git', 'Docker', 'Vite', 'Postman', 'Playwright'],
+    },
+    template: 'Classic' as const,
+    themeColor: '#8B0000',
+    atsScore: 0,
+  };
+
   const base: Omit<PlacementSuiteState, 'readinessScore'> = {
     preferences: {
       targetRoles: ['Full-Stack Engineer', 'Frontend Engineer', 'SDE-1'],
@@ -76,63 +137,8 @@ export function createDemoState(): PlacementSuiteState {
       workMode: 'Hybrid',
     },
     resumeData: {
-      personalInfo: {
-        name: 'Aarav Mehta',
-        email: 'aarav.mehta@example.com',
-        phone: '+91 98765 43210',
-        location: 'Bengaluru, India',
-        github: 'github.com/aaravmehta-dev',
-        linkedin: 'linkedin.com/in/aaravmehta-dev',
-      },
-      summary:
-        'Final-year Computer Science graduate focused on TypeScript, React, and scalable Node.js APIs with shipped internship features serving 20k+ monthly active users.',
-      education: [
-        {
-          id: 'edu-1',
-          institution: 'RV College of Engineering',
-          degree: 'B.E. in Computer Science',
-          period: '2022 – 2026',
-          score: '8.7 CGPA',
-        },
-      ],
-      experience: [
-        {
-          id: 'exp-1',
-          company: 'Northstar Commerce',
-          role: 'Software Engineering Intern',
-          period: 'May 2025 – Jul 2025',
-          highlights: [
-            'Reduced checkout bundle size by 28% using route-level code splitting in React.',
-            'Built paginated order audit endpoints backed by indexed PostgreSQL queries.',
-          ],
-        },
-      ],
-      projects: [
-        {
-          id: 'proj-1',
-          name: 'SignalBoard',
-          techStack: ['React', 'TypeScript', 'PostgreSQL', 'Vite'],
-          description:
-            'Real-time job alert aggregator with keyword filtering and saved application queues.',
-          link: 'github.com/aaravmehta-dev/signalboard',
-        },
-        {
-          id: 'proj-2',
-          name: 'ResumeLint CLI',
-          techStack: ['Node.js', 'TypeScript'],
-          description:
-            'Deterministic resume checker evaluating keyword overlap and section hygiene.',
-          link: 'github.com/aaravmehta-dev/resumelint',
-        },
-      ],
-      skills: {
-        technical: ['TypeScript', 'JavaScript', 'React', 'Node.js', 'PostgreSQL', 'HTML/CSS'],
-        soft: ['Structured Communication', 'Ownership', 'Problem Decomposition'],
-        tools: ['Git', 'Docker', 'Vite', 'Postman', 'Playwright'],
-      },
-      template: 'Classic',
-      themeColor: '#8B0000',
-      atsScore: 84,
+      ...resumeDraft,
+      atsScore: computeDeterministicAtsScore(resumeDraft),
     },
     jobMatches: [
       {
