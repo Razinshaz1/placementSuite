@@ -3,6 +3,10 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { PipelineStrip } from '../components/PipelineStrip';
 import { getRouteByPath } from '../data/routes';
 import {
+  computeContribution,
+  READINESS_WEIGHTS,
+} from '../store/suiteReadiness';
+import {
   APPLICATION_STAGE_ORDER,
   getApplicationStageCounts,
   getLatestJdAnalysis,
@@ -12,20 +16,6 @@ import {
   getWeakSkills,
 } from '../store/suiteSelectors';
 import { usePlacementSuite } from '../store/usePlacementSuite';
-
-const BREAKDOWN_LABELS: Array<{
-  key: keyof ReturnType<
-    typeof usePlacementSuite
-  >['state']['readinessScore']['breakdown'];
-  label: string;
-  weight: string;
-}> = [
-  { key: 'jobMatchQuality', label: 'Job Match Quality', weight: '15%' },
-  { key: 'jdSkillAlignment', label: 'JD Skill Alignment', weight: '25%' },
-  { key: 'resumeAtsScore', label: 'Resume ATS Score', weight: '25%' },
-  { key: 'applicationProgress', label: 'Application Progress', weight: '20%' },
-  { key: 'practiceCompletion', label: 'Practice Completion', weight: '15%' },
-];
 
 const REASON_LABELS = {
   both: 'Missing · Practice',
@@ -61,15 +51,11 @@ export function DashboardPage() {
         <p className="eyebrow">{route.eyebrow}</p>
         <h1 className="page-title">Unified Dashboard</h1>
         <p className="page-lead">
-          Your central placement control center reading live from{' '}
-          <span className="font-mono">placementSuiteState</span> — composite readiness{' '}
-          <strong style={{ color: '#111111', fontWeight: 600 }}>
-            {readinessScore.total} / 100
-          </strong>
-          .
+          Single source of truth for your placement progress, computed deterministically
+          from <span className="font-mono">placementSuiteState</span>.
         </p>
         <div className="page-header__meta">
-          <span className="tag tag--accent">Step 3 · Control Center</span>
+          <span className="tag tag--accent">Step 5 · Central Readiness Engine</span>
           <span className="tag">{state.jobMatches.length} jobs</span>
           <span className="tag">{state.jdAnalyses.length} analyses</span>
           <span className="tag">{state.applications.length} applications</span>
@@ -82,6 +68,31 @@ export function DashboardPage() {
       </header>
 
       <PipelineStrip activePath={route.path} />
+
+      {/* Central Placement Score Hero */}
+      <section className="score-hero" aria-labelledby="placement-score-heading">
+        <div className="score-hero__top">
+          <div>
+            <p className="eyebrow" style={{ marginBottom: '4px' }}>
+              Unified Placement Score
+            </p>
+            <h2 id="placement-score-heading" className="score-hero__title">
+              Placement Score: {readinessScore.total} / 100
+            </h2>
+          </div>
+          <span className="tag">Weighted Formula · 5 Signals</span>
+        </div>
+        <div className="meter meter--lg" aria-hidden="true">
+          <div
+            className="meter__fill"
+            style={{ width: `${Math.max(0, Math.min(100, readinessScore.total))}%` }}
+          />
+        </div>
+        <p className="score-hero__meta">
+          Auto-recalculates whenever a job is saved, a JD is analyzed, a checklist or
+          skill rating is toggled, resume skills change, or an application moves stage.
+        </p>
+      </section>
 
       {/* 6) Next Action Recommendation */}
       <section className="action-banner" aria-label="Next action recommendation">
@@ -97,14 +108,84 @@ export function DashboardPage() {
         </Link>
       </section>
 
-      {/* 2) Resume ATS Score & 3) Current JD Readiness Score */}
+      {/* 5-Part Weighted Breakdown */}
+      <section className="panel" aria-labelledby="readiness-breakdown-heading">
+        <div className="panel__header">
+          <h2 id="readiness-breakdown-heading" className="section-heading">
+            Weighted Score Breakdown
+          </h2>
+          <span className="panel__label">Sum of Contributions</span>
+        </div>
+        <table className="route-table breakdown-table">
+          <thead>
+            <tr>
+              <th>Component</th>
+              <th>Weight</th>
+              <th>Raw Score</th>
+              <th>Contribution</th>
+            </tr>
+          </thead>
+          <tbody>
+            {READINESS_WEIGHTS.map((meta) => {
+              const raw = readinessScore.breakdown[meta.key];
+              const contribution = computeContribution(raw, meta.weight);
+              return (
+                <tr key={meta.key}>
+                  <td>
+                    <div className="state-row__main">
+                      <span className="state-row__title">{meta.label}</span>
+                      <span className="state-row__meta">{meta.rule}</span>
+                    </div>
+                    <div className="meter" aria-hidden="true">
+                      <div className="meter__fill" style={{ width: `${raw}%` }} />
+                    </div>
+                  </td>
+                  <td className="font-mono" style={{ whiteSpace: 'nowrap' }}>
+                    {meta.weightPercent}
+                  </td>
+                  <td className="font-mono" style={{ whiteSpace: 'nowrap' }}>
+                    {raw} / 100
+                  </td>
+                  <td
+                    className="font-mono"
+                    style={{
+                      whiteSpace: 'nowrap',
+                      color: '#8B0000',
+                      fontWeight: 500,
+                    }}
+                  >
+                    +{contribution.toFixed(1)} pts
+                  </td>
+                </tr>
+              );
+            })}
+            <tr>
+              <td style={{ fontWeight: 600 }}>Total Placement Score</td>
+              <td className="font-mono" style={{ fontWeight: 600 }}>
+                100%
+              </td>
+              <td className="font-mono" style={{ color: '#6C6A63' }}>
+                clamped 0–100
+              </td>
+              <td
+                className="font-mono"
+                style={{ fontWeight: 600, color: '#8B0000' }}
+              >
+                {readinessScore.total} / 100
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      {/* 2) Resume ATS Score & 3) Latest JD Alignment */}
       <div className="grid-2">
         <section className="score-card" aria-labelledby="ats-score-heading">
           <div className="score-card__top">
             <h2 id="ats-score-heading" className="section-heading">
               Resume ATS Score
             </h2>
-            <span className="panel__label">{resumeData.template}</span>
+            <span className="panel__label">Weight 25%</span>
           </div>
           <div className="score-card__figure">
             <span
@@ -126,7 +207,7 @@ export function DashboardPage() {
           </div>
           <p className="score-card__context">
             {resumeData.personalInfo.name
-              ? `${resumeData.personalInfo.name} · ${resumeSkillsCount} listed skills across technical, tools, and soft sections.`
+              ? `${resumeData.personalInfo.name} · ${resumeData.template} template · ${resumeSkillsCount} listed skills.`
               : 'No resume profile saved yet. Complete basics to unlock ATS scoring.'}
           </p>
           <div className="score-card__footer">
@@ -143,30 +224,37 @@ export function DashboardPage() {
         <section className="score-card" aria-labelledby="jd-score-heading">
           <div className="score-card__top">
             <h2 id="jd-score-heading" className="section-heading">
-              Current JD Readiness
+              Latest JD Alignment
             </h2>
-            <span className="panel__label">Latest Analysis</span>
+            <span className="panel__label">Weight 25%</span>
           </div>
           {latestAnalysis ? (
             <>
               <div className="score-card__figure">
-                <span className="score-card__num">{latestAnalysis.finalScore}</span>
-                <span className="score-card__denom">/ 100</span>
+                <span className="score-card__num">
+                  {readinessScore.breakdown.jdSkillAlignment}
+                </span>
+                <span className="score-card__denom">% matched</span>
               </div>
               <div className="meter" aria-hidden="true">
                 <div
                   className="meter__fill"
                   style={{
-                    width: `${Math.max(0, Math.min(100, latestAnalysis.finalScore))}%`,
+                    width: `${Math.max(
+                      0,
+                      Math.min(100, readinessScore.breakdown.jdSkillAlignment),
+                    )}%`,
                   }}
                 />
               </div>
               <p className="score-card__context">
+                Latest analyzed:{' '}
                 <strong style={{ color: '#111111', fontWeight: 500 }}>
                   {latestAnalysis.role}
                 </strong>{' '}
-                — {latestAnalysis.company} · base {latestAnalysis.baseScore} → final{' '}
-                {latestAnalysis.finalScore} ({latestAnalysis.roundMapping.length} rounds)
+                — {latestAnalysis.company} ({latestAnalysis.roundMapping.length}{' '}
+                rounds, {latestAnalysis.checklist.filter((c) => c.done).length}/
+                {latestAnalysis.checklist.length} checklist done).
               </p>
               <div className="score-card__footer">
                 <span className="tag">
@@ -183,7 +271,7 @@ export function DashboardPage() {
             <>
               <p className="score-card__context">
                 No job description analyzed yet. Analyze a matched role to compute round
-                mapping, skill gaps, and readiness alignment.
+                mapping, skill gaps, and alignment percentage.
               </p>
               <div className="score-card__footer">
                 <span className="tag">No Analysis Yet</span>
@@ -241,7 +329,7 @@ export function DashboardPage() {
             <h2 id="daily-matches-heading" className="section-heading">
               Daily Job Matches
             </h2>
-            <span className="panel__label">Top 5 by Match Score</span>
+            <span className="panel__label">Top 5 · Weight 30%</span>
           </div>
 
           {topJobs.length === 0 ? (
@@ -364,47 +452,6 @@ export function DashboardPage() {
           </div>
         </section>
       </div>
-
-      {/* Composite Readiness Breakdown (from unified state) */}
-      <section className="panel" aria-labelledby="readiness-breakdown-heading">
-        <div className="panel__header">
-          <h2 id="readiness-breakdown-heading" className="section-heading">
-            Composite Readiness Breakdown: {readinessScore.total} / 100
-          </h2>
-          <span className="panel__label">Weighted Formula</span>
-        </div>
-        <div>
-          {BREAKDOWN_LABELS.map((item) => {
-            const score = readinessScore.breakdown[item.key];
-            return (
-              <div
-                key={item.key}
-                className="state-row"
-                style={{ flexDirection: 'column', alignItems: 'stretch' }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    gap: '8px',
-                  }}
-                >
-                  <span className="state-row__title">{item.label}</span>
-                  <span
-                    className="font-mono"
-                    style={{ fontSize: '12px', color: '#42413D' }}
-                  >
-                    {score}/100 · weight {item.weight}
-                  </span>
-                </div>
-                <div className="meter" aria-hidden="true">
-                  <div className="meter__fill" style={{ width: `${score}%` }} />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
 
       <nav className="pager" aria-label="Adjacent modules">
         <Link to="/applications" className="pager__link">

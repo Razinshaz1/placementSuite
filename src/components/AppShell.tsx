@@ -165,14 +165,14 @@ export function AppShell() {
         <div className="sidebar__footer">
           <div className="shell-status">
             <span className="shell-status__dot" aria-hidden="true" />
-            <span>Step 2 · Unified State</span>
+            <span>Step 5 · Placement Score</span>
           </div>
           <div className="shell-status__meta">
             Key: <span className="font-mono">{storageKey}</span>
           </div>
           <div className="shell-status__meta">
-            Readiness {state.readinessScore.total} · {state.jobMatches.length} jobs ·{' '}
-            {state.applications.length} apps
+            Placement Score: {state.readinessScore.total}/100 · {state.jobMatches.length}{' '}
+            jobs · {state.applications.length} apps
           </div>
         </div>
       </aside>
@@ -200,6 +200,16 @@ export function AppShell() {
           </div>
 
           <div className="topbar__right">
+            <Link
+              to="/dashboard"
+              className="score-pill"
+              aria-label={`Placement Score ${state.readinessScore.total} out of 100`}
+            >
+              <span>Placement Score:</span>
+              <strong className="score-pill__value">
+                {state.readinessScore.total} / 100
+              </strong>
+            </Link>
             <div className="phase-badge">
               <span>Route</span>
               <span className="phase-badge__route">{currentRoute.path}</span>

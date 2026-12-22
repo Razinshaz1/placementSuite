@@ -57,7 +57,7 @@ export function ProofPage() {
             <span className="state-row__meta">
               {state.jobMatches.length} jobs · {state.jdAnalyses.length} analyses ·{' '}
               {state.applications.length} applications · ATS {state.resumeData.atsScore} ·
-              Readiness {state.readinessScore.total}
+              Placement Score {state.readinessScore.total}/100
             </span>
           </div>
         </div>

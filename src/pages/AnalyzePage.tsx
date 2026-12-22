@@ -117,6 +117,7 @@ export function AnalyzePage() {
     state,
     addJdAnalysis,
     updateJdSkillConfidence,
+    toggleJdChecklistItem,
     addSkillToResume,
     loadDemoData,
   } = usePlacementSuite();
@@ -203,7 +204,7 @@ export function AnalyzePage() {
         <div className="page-header__meta">
           <span className="tag tag--accent">Step 4 · Deterministic Analyzer</span>
           <span className="tag">Resume ATS: {state.resumeData.atsScore}/100</span>
-          <span className="tag">Readiness: {state.readinessScore.total}/100</span>
+          <span className="tag">Placement Score: {state.readinessScore.total}/100</span>
           <span className="tag">{state.jdAnalyses.length} saved analyses</span>
         </div>
       </header>
@@ -281,7 +282,7 @@ export function AnalyzePage() {
             {lastAddedSkill ? (
               <div className="inline-notice" role="status">
                 Added <strong>{lastAddedSkill}</strong> to your resume. Resume ATS is now{' '}
-                <strong>{state.resumeData.atsScore}/100</strong> and Readiness Score is{' '}
+                <strong>{state.resumeData.atsScore}/100</strong> and Placement Score is{' '}
                 <strong>{state.readinessScore.total}/100</strong>.
               </div>
             ) : null}
@@ -444,27 +445,64 @@ export function AnalyzePage() {
             </section>
           </div>
 
-          <section className="panel" aria-labelledby="round-mapping-heading">
-            <div className="panel__header">
-              <h2 id="round-mapping-heading" className="section-heading">
-                Mapped Interview Rounds
-              </h2>
-              <span className="panel__label">
-                {activeAnalysis.roundMapping.length} stages
-              </span>
-            </div>
-            <div>
-              {activeAnalysis.roundMapping.map((round) => (
-                <div key={round.round} className="state-row">
-                  <div className="state-row__main">
-                    <span className="state-row__title">{round.round}</span>
-                    <span className="state-row__meta">{round.focus}</span>
+          <div className="grid-2">
+            <section className="panel" aria-labelledby="round-mapping-heading">
+              <div className="panel__header">
+                <h2 id="round-mapping-heading" className="section-heading">
+                  Mapped Interview Rounds
+                </h2>
+                <span className="panel__label">
+                  {activeAnalysis.roundMapping.length} stages
+                </span>
+              </div>
+              <div>
+                {activeAnalysis.roundMapping.map((round) => (
+                  <div key={round.round} className="state-row">
+                    <div className="state-row__main">
+                      <span className="state-row__title">{round.round}</span>
+                      <span className="state-row__meta">{round.focus}</span>
+                    </div>
+                    <span className="tag">{round.duration}</span>
                   </div>
-                  <span className="tag">{round.duration}</span>
-                </div>
-              ))}
-            </div>
-          </section>
+                ))}
+              </div>
+            </section>
+
+            <section className="panel" aria-labelledby="prep-checklist-heading">
+              <div className="panel__header">
+                <h2 id="prep-checklist-heading" className="section-heading">
+                  Practice Checklist
+                </h2>
+                <span className="panel__label">
+                  {activeAnalysis.checklist.filter((c) => c.done).length}/
+                  {activeAnalysis.checklist.length} done
+                </span>
+              </div>
+              <div>
+                {activeAnalysis.checklist.map((item) => (
+                  <label key={item.id} className="checklist-row">
+                    <input
+                      type="checkbox"
+                      checked={item.done}
+                      onChange={() =>
+                        toggleJdChecklistItem(activeAnalysis.id, item.id)
+                      }
+                      className="checklist-row__box"
+                    />
+                    <span
+                      className={
+                        item.done
+                          ? 'checklist-row__text checklist-row__text--done'
+                          : 'checklist-row__text'
+                      }
+                    >
+                      {item.task}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </section>
+          </div>
         </>
       ) : (
         <section className="placeholder-frame">

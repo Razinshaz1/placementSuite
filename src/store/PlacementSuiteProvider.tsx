@@ -303,6 +303,30 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const toggleJdChecklistItem = useCallback(
+    (analysisId: string, checklistItemId: string) => {
+      setState((prev) => {
+        const timestamp = nowIso();
+        const nextAnalyses = prev.jdAnalyses.map((item) => {
+          if (item.id !== analysisId) return item;
+          return {
+            ...item,
+            checklist: item.checklist.map((task) =>
+              task.id === checklistItemId ? { ...task, done: !task.done } : task,
+            ),
+            updatedAt: timestamp,
+          };
+        });
+
+        return finalizeState({
+          ...prev,
+          jdAnalyses: nextAnalyses,
+        });
+      });
+    },
+    [],
+  );
+
   const resetSuiteData = useCallback(() => {
     setState(createDefaultState());
     setHydrationStatus('default');
@@ -325,6 +349,7 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
       updateApplicationStage,
       addJdAnalysis,
       updateJdSkillConfidence,
+      toggleJdChecklistItem,
       addSkillToResume,
       resetSuiteData,
       loadDemoData,
@@ -339,6 +364,7 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
       updateApplicationStage,
       addJdAnalysis,
       updateJdSkillConfidence,
+      toggleJdChecklistItem,
       addSkillToResume,
       resetSuiteData,
       loadDemoData,

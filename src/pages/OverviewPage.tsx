@@ -70,7 +70,7 @@ export function OverviewPage() {
 
       <section className="metric-strip" aria-label="Global suite summary">
         <div className="metric-cell">
-          <span className="metric-cell__label">Readiness Score</span>
+          <span className="metric-cell__label">Placement Score</span>
           <span className="metric-cell__value metric-cell__value--accent">
             {state.readinessScore.total}
           </span>

@@ -121,7 +121,7 @@ export function ResumePage() {
             }}
           >
             <span className="state-row__meta">
-              Skills added from /analyze appear here immediately and update Readiness
+              Skills added from /analyze appear here immediately and update Placement
               Score ({state.readinessScore.total}/100).
             </span>
             <Link to="/analyze" className="inline-link">

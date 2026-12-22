@@ -104,7 +104,7 @@ export function JobsPage() {
           <span className="tag tag--accent">Step 4 · Automated Handoff</span>
           <span className="tag">{state.jobMatches.length} job matches</span>
           <span className="tag">Work Mode: {state.preferences.workMode}</span>
-          <span className="tag">Readiness: {state.readinessScore.total}/100</span>
+          <span className="tag">Placement Score: {state.readinessScore.total}/100</span>
         </div>
         <div className="cta-row">
           <button
@@ -254,7 +254,7 @@ export function JobsPage() {
                   <span className="state-row__meta">
                     {isSaved
                       ? 'Tracked in Application Tracker'
-                      : 'Save to track in pipeline & update Readiness Score'}
+                      : 'Save to track in pipeline & update Placement Score'}
                   </span>
                   <div className="job-card__actions">
                     <button
