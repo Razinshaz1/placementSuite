@@ -155,6 +155,7 @@ export interface PlacementSuiteState {
   applications: ApplicationRecord[];
   jdAnalyses: JdAnalysis[];
   readinessScore: ReadinessScore;
+  dismissedNotificationIds: string[];
   lastActivity: string;
 }
 
@@ -191,6 +192,8 @@ export interface PlacementSuiteActions {
   ) => void;
   toggleJdChecklistItem: (analysisId: string, checklistItemId: string) => void;
   addSkillToResume: (skill: string, bucket?: keyof ResumeSkills) => void;
+  dismissNotification: (notificationId: string) => void;
+  restoreDismissedNotifications: () => void;
   resetSuiteData: () => void;
   loadDemoData: () => void;
 }

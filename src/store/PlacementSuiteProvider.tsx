@@ -18,6 +18,7 @@ import type {
   StorageHydrationStatus,
 } from '../types/suite';
 import { PlacementSuiteContext } from './placementSuiteContext';
+import { getNotificationSummary } from './notificationEngine';
 import {
   computeDeterministicAtsScore,
   crossCheckSkillsWithResume,
@@ -58,6 +59,13 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
   const [hydrationStatus, setHydrationStatus] = useState<StorageHydrationStatus>(
     initial.status,
   );
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  // Refresh clock once per minute so time-based nudges (e.g. 72h inactivity) stay current.
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   // Single unified persistence point: writes ONLY to placementSuiteState.
   useEffect(() => {
@@ -369,6 +377,29 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const dismissNotification = useCallback((notificationId: string) => {
+    setState((prev) => {
+      if (prev.dismissedNotificationIds.includes(notificationId)) return prev;
+      return finalizeState({
+        ...prev,
+        dismissedNotificationIds: [
+          ...prev.dismissedNotificationIds,
+          notificationId,
+        ],
+      });
+    });
+  }, []);
+
+  const restoreDismissedNotifications = useCallback(() => {
+    setState((prev) => {
+      if (prev.dismissedNotificationIds.length === 0) return prev;
+      return finalizeState({
+        ...prev,
+        dismissedNotificationIds: [],
+      });
+    });
+  }, []);
+
   const resetSuiteData = useCallback(() => {
     setState(createDefaultState());
     setHydrationStatus('default');
@@ -379,11 +410,18 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
     setHydrationStatus('hydrated');
   }, []);
 
+  const notificationSummary = useMemo(
+    () => getNotificationSummary(state, nowMs),
+    [state, nowMs],
+  );
+
   const value = useMemo(
     () => ({
       state,
       storageKey: STORAGE_KEY,
       hydrationStatus,
+      notifications: notificationSummary.active,
+      dismissedNotificationsCount: notificationSummary.dismissedCount,
       updatePreferences,
       updateResumeData,
       saveJob,
@@ -395,12 +433,15 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
       updateJdSkillConfidence,
       toggleJdChecklistItem,
       addSkillToResume,
+      dismissNotification,
+      restoreDismissedNotifications,
       resetSuiteData,
       loadDemoData,
     }),
     [
       state,
       hydrationStatus,
+      notificationSummary,
       updatePreferences,
       updateResumeData,
       saveJob,
@@ -412,6 +453,8 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
       updateJdSkillConfidence,
       toggleJdChecklistItem,
       addSkillToResume,
+      dismissNotification,
+      restoreDismissedNotifications,
       resetSuiteData,
       loadDemoData,
     ],

@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, X } from 'lucide-react';
 import { PipelineStrip } from '../components/PipelineStrip';
 import { getRouteByPath } from '../data/routes';
+import type { NotificationPriority } from '../store/notificationEngine';
 import {
   computeContribution,
   READINESS_WEIGHTS,
@@ -23,8 +24,21 @@ const REASON_LABELS = {
   practice: 'Needs Practice',
 } as const;
 
+function nudgePriorityClass(priority: NotificationPriority): string {
+  if (priority === 'High') return 'tag tag--accent';
+  if (priority === 'Medium') return 'tag tag--medium';
+  return 'tag';
+}
+
 export function DashboardPage() {
-  const { state, loadDemoData } = usePlacementSuite();
+  const {
+    state,
+    notifications,
+    dismissedNotificationsCount,
+    dismissNotification,
+    restoreDismissedNotifications,
+    loadDemoData,
+  } = usePlacementSuite();
   const route = getRouteByPath('/dashboard');
 
   const topJobs = getTopJobMatches(state, 5);
@@ -106,6 +120,69 @@ export function DashboardPage() {
           {nextAction.ctaLabel}
           <ArrowRight size={15} strokeWidth={1.75} aria-hidden="true" />
         </Link>
+      </section>
+
+      {/* Behavior-Based Action Nudges (Step 7) */}
+      <section className="panel" aria-labelledby="action-nudges-heading">
+        <div className="panel__header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <h2 id="action-nudges-heading" className="section-heading">
+              Action Nudges
+            </h2>
+            <span
+              className={
+                notifications.length > 0 ? 'tag tag--accent' : 'tag'
+              }
+            >
+              {notifications.length} active
+            </span>
+          </div>
+          {dismissedNotificationsCount > 0 ? (
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={restoreDismissedNotifications}
+            >
+              Restore {dismissedNotificationsCount} dismissed
+            </button>
+          ) : (
+            <span className="panel__label">Behavior-Based · Live</span>
+          )}
+        </div>
+
+        {notifications.length === 0 ? (
+          <p className="empty-inline__text">
+            All clear — no pending behavior-based nudges right now. Alerts clear
+            automatically once you resolve the underlying condition.
+          </p>
+        ) : (
+          <div className="nudge-strip">
+            {notifications.map((nudge) => (
+              <div key={nudge.id} className="nudge-row">
+                <div className="nudge-row__left">
+                  <span className={nudgePriorityClass(nudge.priority)}>
+                    {nudge.priority}
+                  </span>
+                  <span className="nudge-row__msg">{nudge.message}</span>
+                </div>
+                <div className="nudge-row__actions">
+                  <Link to={nudge.actionPath} className="btn-compact">
+                    {nudge.actionLabel}
+                    <ArrowRight size={12} strokeWidth={1.75} aria-hidden="true" />
+                  </Link>
+                  <button
+                    type="button"
+                    className="notif-dismiss"
+                    onClick={() => dismissNotification(nudge.id)}
+                    aria-label={`Dismiss nudge: ${nudge.message}`}
+                  >
+                    <X size={14} strokeWidth={1.75} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* 5-Part Weighted Breakdown */}

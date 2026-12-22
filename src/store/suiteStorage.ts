@@ -259,6 +259,7 @@ export function hydrateSuiteState(): {
       jobMatches: sanitizeJobMatches(parsed.jobMatches),
       applications: sanitizeApplications(parsed.applications),
       jdAnalyses: sanitizeJdAnalyses(parsed.jdAnalyses),
+      dismissedNotificationIds: asStringArray(parsed.dismissedNotificationIds),
       lastActivity: asString(parsed.lastActivity, defaults.lastActivity),
     };
 

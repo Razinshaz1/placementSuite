@@ -23,6 +23,7 @@ import {
   type SuiteRoute,
 } from '../data/routes';
 import { usePlacementSuite } from '../store/usePlacementSuite';
+import { NotificationBell } from './NotificationBell';
 
 const ROUTE_ICONS: Record<string, LucideIcon> = {
   '/': LayoutGrid,
@@ -210,6 +211,7 @@ export function AppShell() {
                 {state.readinessScore.total} / 100
               </strong>
             </Link>
+            <NotificationBell />
             <div className="phase-badge">
               <span>Route</span>
               <span className="phase-badge__route">{currentRoute.path}</span>

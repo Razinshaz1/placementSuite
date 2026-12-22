@@ -42,6 +42,7 @@ export function createDefaultState(): PlacementSuiteState {
     jobMatches: [],
     applications: [],
     jdAnalyses: [],
+    dismissedNotificationIds: [],
     lastActivity: timestamp,
   };
 
@@ -300,6 +301,7 @@ export function createDemoState(): PlacementSuiteState {
         updatedAt: '2026-12-20T14:00:00.000Z',
       },
     ],
+    dismissedNotificationIds: [],
     lastActivity: timestamp,
   };
 
