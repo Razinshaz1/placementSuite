@@ -47,8 +47,9 @@ export function ProofPage() {
   const [copied, setCopied] = useState(false);
 
   const storageKeys = listLocalStorageKeys();
+  const appStorageKeys = storageKeys.filter((key) => !key.startsWith('sb-'));
   const hasOnlyUnifiedKey =
-    storageKeys.length === 1 && storageKeys[0] === storageKey;
+    appStorageKeys.length === 1 && appStorageKeys[0] === storageKey;
 
   const resumeSkillsCount = getResumeSkillList(state).length;
   const { proof, readinessScore } = state;

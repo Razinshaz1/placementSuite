@@ -86,6 +86,8 @@ export interface JobMatch {
   skillsRequired: string[];
   postedAt: string;
   status: string;
+  source?: string;
+  applyUrl?: string;
 }
 
 export interface ApplicationRecord {

@@ -148,6 +148,8 @@ function sanitizeJobMatches(raw: unknown): JobMatch[] {
     skillsRequired: asStringArray(job.skillsRequired),
     postedAt: asString(job.postedAt),
     status: asString(job.status, 'New'),
+    source: typeof job.source === 'string' ? job.source : undefined,
+    applyUrl: typeof job.applyUrl === 'string' ? job.applyUrl : undefined,
   }));
 }
 

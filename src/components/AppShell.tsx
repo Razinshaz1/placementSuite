@@ -12,6 +12,8 @@ import {
   Menu,
   X,
   ArrowRight,
+  LogIn,
+  LogOut,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -23,6 +25,8 @@ import {
   type SuiteRoute,
 } from '../data/routes';
 import { usePlacementSuite } from '../store/usePlacementSuite';
+import { isSupabaseConfigured } from '../lib/supabase';
+import { LoginModal } from './LoginModal';
 import { NotificationBell } from './NotificationBell';
 
 const ROUTE_ICONS: Record<string, LucideIcon> = {
@@ -65,7 +69,8 @@ function SidebarNavItem({
 export function AppShell() {
   const [sidebarOpenForPath, setSidebarOpenForPath] = useState<string | null>(null);
   const location = useLocation();
-  const { state, storageKey } = usePlacementSuite();
+  const { state, storageKey, user, openLoginModal, signOut } =
+    usePlacementSuite();
   const sidebarOpen = sidebarOpenForPath === location.pathname;
   const currentRoute = getRouteByPath(location.pathname);
   const { next: nextPipelineRoute } = getPipelineNeighbors(location.pathname);
@@ -164,16 +169,52 @@ export function AppShell() {
         </nav>
 
         <div className="sidebar__footer">
-          <div className="shell-status">
-            <span className="shell-status__dot" aria-hidden="true" />
-            <span>Step 8 · Final Ship</span>
-          </div>
+          {user ? (
+            <div className="user-footer">
+              <div className="user-footer__info">
+                <span className="shell-status">
+                  <span className="shell-status__dot" aria-hidden="true" />
+                  <span>Cloud Synced</span>
+                </span>
+                <span className="user-footer__email" title={user.email ?? ''}>
+                  {user.email ?? 'Signed in'}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="btn-compact"
+                onClick={() => void signOut()}
+              >
+                <LogOut size={12} strokeWidth={1.9} aria-hidden="true" />
+                Sign Out
+              </button>
+            </div>
+          ) : (
+            <div className="user-footer">
+              <div className="user-footer__info">
+                <span className="shell-status">
+                  <span className="shell-status__dot" aria-hidden="true" />
+                  <span>Guest · Local Only</span>
+                </span>
+                <span className="shell-status__meta">
+                  Key: <span className="font-mono">{storageKey}</span>
+                </span>
+              </div>
+              {isSupabaseConfigured ? (
+                <button
+                  type="button"
+                  className="btn-compact"
+                  onClick={openLoginModal}
+                >
+                  <LogIn size={12} strokeWidth={1.9} aria-hidden="true" />
+                  Sign In
+                </button>
+              ) : null}
+            </div>
+          )}
           <div className="shell-status__meta">
-            Key: <span className="font-mono">{storageKey}</span>
-          </div>
-          <div className="shell-status__meta">
-            Placement Score: {state.readinessScore.total}/100 · {state.jobMatches.length}{' '}
-            jobs · {state.applications.length} apps
+            Placement Score: {state.readinessScore.total}/100 ·{' '}
+            {state.jobMatches.length} jobs · {state.applications.length} apps
           </div>
         </div>
       </aside>
@@ -235,6 +276,8 @@ export function AppShell() {
           </div>
         </footer>
       </div>
+
+      <LoginModal />
     </div>
   );
 }

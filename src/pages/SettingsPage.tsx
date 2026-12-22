@@ -161,6 +161,7 @@ export function SettingsPage() {
     state,
     storageKey,
     hydrationStatus,
+    user,
     savePreferencesNow,
     loadDemoData,
     resetSuiteData,
@@ -182,7 +183,11 @@ export function SettingsPage() {
         <div className="page-header__meta">
           <span className="tag tag--accent">Unified State · {storageKey}</span>
           <span className="tag">
-            {isSupabaseConfigured ? 'Cloud Sync Active' : 'Local Cache Mode'}
+            {user
+              ? `Cloud Synced · ${user.email ?? 'Signed in'}`
+              : isSupabaseConfigured
+                ? 'Guest Mode · Local Cache'
+                : 'Local Cache Mode'}
           </span>
           <span className="tag">Hydration: {hydrationStatus}</span>
         </div>

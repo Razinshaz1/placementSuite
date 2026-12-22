@@ -3,16 +3,22 @@ import type { PlacementSuiteState } from '../types/suite';
 import { sanitizeSuiteState } from './suiteStorage';
 
 const PLACEMENT_STATE_TABLE = 'placement_state';
-const DEFAULT_ROW_ID = 'default';
 
-export async function fetchCloudSuiteState(): Promise<PlacementSuiteState | null> {
-  if (!supabase) return null;
+export interface CloudUserScope {
+  id: string;
+  email?: string | null;
+}
+
+export async function fetchCloudSuiteState(
+  rowId: string,
+): Promise<PlacementSuiteState | null> {
+  if (!supabase || !rowId) return null;
 
   try {
     const { data, error } = await supabase
       .from(PLACEMENT_STATE_TABLE)
       .select('state')
-      .eq('id', DEFAULT_ROW_ID)
+      .eq('id', rowId)
       .maybeSingle();
 
     if (error || !data || !data.state) {
@@ -28,18 +34,29 @@ export async function fetchCloudSuiteState(): Promise<PlacementSuiteState | null
 
 export async function upsertCloudSuiteState(
   state: PlacementSuiteState,
+  scope: CloudUserScope,
 ): Promise<boolean> {
-  if (!supabase) return false;
+  if (!supabase || !scope.id) return false;
 
   try {
-    const { error } = await supabase.from(PLACEMENT_STATE_TABLE).upsert(
-      {
-        id: DEFAULT_ROW_ID,
-        state,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'id' },
-    );
+    const payload: {
+      id: string;
+      email?: string | null;
+      state: PlacementSuiteState;
+      updated_at: string;
+    } = {
+      id: scope.id,
+      state,
+      updated_at: new Date().toISOString(),
+    };
+
+    if (scope.email !== undefined) {
+      payload.email = scope.email;
+    }
+
+    const { error } = await supabase
+      .from(PLACEMENT_STATE_TABLE)
+      .upsert(payload, { onConflict: 'id' });
 
     return !error;
   } catch {

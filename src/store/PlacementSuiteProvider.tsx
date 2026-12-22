@@ -6,6 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import type { User } from '@supabase/supabase-js';
 import {
   createDefaultState,
   createDemoState,
@@ -41,9 +42,29 @@ import {
   upsertCloudSuiteState,
 } from './suiteCloudSync';
 import { hydrateSuiteState, persistSuiteState } from './suiteStorage';
-import { isSupabaseConfigured } from '../lib/supabase';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 const CLOUD_DEBOUNCE_MS = 500;
+const GUEST_SESSION_KEY = 'placementSuiteGuest';
+
+function readGuestSession(): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) return false;
+    return window.sessionStorage.getItem(GUEST_SESSION_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeGuestSession(value: boolean): void {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) return;
+    if (value) window.sessionStorage.setItem(GUEST_SESSION_KEY, '1');
+    else window.sessionStorage.removeItem(GUEST_SESSION_KEY);
+  } catch {
+    // Ignore restricted storage contexts.
+  }
+}
 
 function createId(prefix: string): string {
   const random =
@@ -121,11 +142,18 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
     initial.status,
   );
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState<boolean>(() => !isSupabaseConfigured);
+  const [isGuest, setIsGuest] = useState<boolean>(
+    () => !isSupabaseConfigured || readGuestSession(),
+  );
+  const [manualLoginOpen, setManualLoginOpen] = useState<boolean>(false);
 
   const isHydratingFromCloudRef = useRef(false);
   const hasUserMutatedRef = useRef(false);
   const lastPushedStateRef = useRef<PlacementSuiteState>(initial.state);
   const syncTimerRef = useRef<number | null>(null);
+  const activeUserRef = useRef<User | null>(null);
 
   // Refresh clock once per minute so time-based nudges (e.g. 72h inactivity) stay current.
   useEffect(() => {
@@ -133,12 +161,52 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
     return () => window.clearInterval(id);
   }, []);
 
-  // On app load: pull row id='default' from Supabase if configured, then mirror to localStorage.
+  // Initialize Supabase Auth session and react to sign-in / sign-out events.
   useEffect(() => {
-    if (!isSupabaseConfigured) return;
+    if (!supabase) return;
 
     let cancelled = false;
-    void fetchCloudSuiteState().then((cloudState) => {
+    void supabase.auth.getSession().then(({ data }) => {
+      if (cancelled) return;
+      const nextUser = data.session?.user ?? null;
+      activeUserRef.current = nextUser;
+      setUser(nextUser);
+      if (nextUser) {
+        setIsGuest(false);
+        writeGuestSession(false);
+        setManualLoginOpen(false);
+      }
+      setAuthReady(true);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        const nextUser = session?.user ?? null;
+        activeUserRef.current = nextUser;
+        setUser(nextUser);
+        if (nextUser) {
+          setIsGuest(false);
+          writeGuestSession(false);
+          setManualLoginOpen(false);
+        }
+        setAuthReady(true);
+      },
+    );
+
+    return () => {
+      cancelled = true;
+      listener.subscription.unsubscribe();
+    };
+  }, []);
+
+  // When signed in: pull row scoped to id = user.id and mirror to localStorage.
+  useEffect(() => {
+    if (!isSupabaseConfigured || !user?.id) return;
+
+    let cancelled = false;
+    hasUserMutatedRef.current = false;
+
+    void fetchCloudSuiteState(user.id).then((cloudState) => {
       if (cancelled || !cloudState || hasUserMutatedRef.current) return;
       isHydratingFromCloudRef.current = true;
       lastPushedStateRef.current = cloudState;
@@ -150,9 +218,9 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [user?.id]);
 
-  // Instant localStorage persistence + debounced (~500ms) Supabase upsert on updates.
+  // Instant localStorage persistence + debounced (~500ms) Supabase upsert when signed in.
   useEffect(() => {
     persistSuiteState(state);
 
@@ -169,7 +237,8 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
     hasUserMutatedRef.current = true;
     lastPushedStateRef.current = state;
 
-    if (!isSupabaseConfigured) return;
+    const currentUser = activeUserRef.current;
+    if (!isSupabaseConfigured || !currentUser?.id) return;
 
     if (syncTimerRef.current !== null) {
       window.clearTimeout(syncTimerRef.current);
@@ -177,7 +246,10 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
 
     syncTimerRef.current = window.setTimeout(() => {
       syncTimerRef.current = null;
-      void upsertCloudSuiteState(state);
+      void upsertCloudSuiteState(state, {
+        id: currentUser.id,
+        email: currentUser.email ?? null,
+      });
     }, CLOUD_DEBOUNCE_MS);
   }, [state]);
 
@@ -231,10 +303,14 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
       lastPushedStateRef.current = nextState;
       persistSuiteState(nextState);
       setState(nextState);
-      if (!isSupabaseConfigured) {
+      const currentUser = activeUserRef.current;
+      if (!isSupabaseConfigured || !currentUser?.id) {
         return false;
       }
-      return upsertCloudSuiteState(nextState);
+      return upsertCloudSuiteState(nextState, {
+        id: currentUser.id,
+        email: currentUser.email ?? null,
+      });
     },
     [applyPreferencesUpdate, state],
   );
@@ -580,6 +656,60 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
     setHydrationStatus('hydrated');
   }, []);
 
+  const openLoginModal = useCallback(() => {
+    setManualLoginOpen(true);
+  }, []);
+
+  const closeLoginModal = useCallback(() => {
+    setManualLoginOpen(false);
+  }, []);
+
+  const continueAsGuest = useCallback(() => {
+    setIsGuest(true);
+    writeGuestSession(true);
+    setManualLoginOpen(false);
+  }, []);
+
+  const signInWithMagicLink = useCallback(async (rawEmail: string) => {
+    const email = rawEmail.trim();
+    if (!email) {
+      return { ok: false, error: 'Please enter a valid email address.' };
+    }
+    if (!supabase) {
+      return {
+        ok: false,
+        error: 'Supabase is not configured. Continue as Guest to use local storage.',
+      };
+    }
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: {
+        emailRedirectTo: window.location.origin,
+      },
+    });
+    if (error) {
+      return { ok: false, error: error.message };
+    }
+    return { ok: true };
+  }, []);
+
+  const signOut = useCallback(async () => {
+    if (syncTimerRef.current !== null) {
+      window.clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
+    }
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
+    activeUserRef.current = null;
+    setUser(null);
+    setIsGuest(true);
+    writeGuestSession(true);
+  }, []);
+
+  const showLoginModal =
+    manualLoginOpen || (isSupabaseConfigured && authReady && !user && !isGuest);
+
   const notificationSummary = useMemo(
     () => getNotificationSummary(state, nowMs),
     [state, nowMs],
@@ -592,6 +722,15 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
       hydrationStatus,
       notifications: notificationSummary.active,
       dismissedNotificationsCount: notificationSummary.dismissedCount,
+      user,
+      authReady,
+      isGuest,
+      showLoginModal,
+      openLoginModal,
+      closeLoginModal,
+      continueAsGuest,
+      signInWithMagicLink,
+      signOut,
       updatePreferences,
       savePreferencesNow,
       updateResumeData,
@@ -615,6 +754,15 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
       state,
       hydrationStatus,
       notificationSummary,
+      user,
+      authReady,
+      isGuest,
+      showLoginModal,
+      openLoginModal,
+      closeLoginModal,
+      continueAsGuest,
+      signInWithMagicLink,
+      signOut,
       updatePreferences,
       savePreferencesNow,
       updateResumeData,

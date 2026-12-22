@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Bookmark, Check, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bookmark, Check, ExternalLink, Plus } from 'lucide-react';
 import { PipelineStrip } from '../components/PipelineStrip';
 import { getRouteByPath } from '../data/routes';
 import { computeJobMatchScore, extractSkillsByCategory, flattenCategorizedSkills } from '../store/skillEngine';
@@ -235,8 +235,9 @@ export function JobsPage() {
                   </div>
                   <div className="job-card__badges">
                     <span className="tag tag--accent">{job.matchScore}% match</span>
+                    {job.source ? <span className="tag">{job.source}</span> : null}
                     <span className="tag">{job.status}</span>
-                    {isAnalyzed ? <span className="tag">Analyzed</span> : null}
+                    {isAnalyzed ? <span className="tag tag--success">Analyzed</span> : null}
                   </div>
                 </div>
 
@@ -257,6 +258,17 @@ export function JobsPage() {
                       : 'Save to track in pipeline & update Placement Score'}
                   </span>
                   <div className="job-card__actions">
+                    {job.applyUrl ? (
+                      <a
+                        href={job.applyUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn-compact"
+                      >
+                        Apply
+                        <ExternalLink size={12} strokeWidth={1.75} aria-hidden="true" />
+                      </a>
+                    ) : null}
                     <button
                       type="button"
                       className="btn-secondary"

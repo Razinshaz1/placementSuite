@@ -1,18 +1,22 @@
 /**
- * The Placement Suite — Automated Daily Job Fetch & Email Digest
+ * The Placement Suite — Automated Multi-Source Daily Job Fetch & Email Digest
  * Runtime: Node.js 20+ (built-in fetch, zero external dependencies)
  *
  * Required env vars:
  *   SUPABASE_URL
- *   SUPABASE_ANON_KEY
  *   RESEND_API_KEY
  *   DIGEST_TO_EMAIL
+ *   SUPABASE_SERVICE_ROLE_KEY (preferred for RLS) OR SUPABASE_ANON_KEY
+ *
+ * Optional env vars:
+ *   DIGEST_USER_ID (defaults to 'default')
+ *   ADZUNA_APP_ID + ADZUNA_APP_KEY (enables India-specific Adzuna feed)
  */
 
 const REMOTIVE_API_URL = 'https://remotive.com/api/remote-jobs?limit=30';
+const ARBEITNOW_API_URL = 'https://www.arbeitnow.com/api/job-board-api';
 const RESEND_API_URL = 'https://api.resend.com/emails';
-const DEFAULT_ROW_ID = 'default';
-const MAX_STORED_JOBS = 100;
+const MAX_STORED_JOBS = 120;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const INACTIVE_THRESHOLD_MS = 72 * 60 * 60 * 1000;
 
@@ -31,6 +35,20 @@ function requireEnv(name) {
     throw new Error(`Missing required environment variable: ${name}`);
   }
   return value;
+}
+
+function getSupabaseKey() {
+  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? '').trim();
+  if (serviceKey) {
+    return { key: serviceKey, mode: 'service_role' };
+  }
+  const anonKey = (process.env.SUPABASE_ANON_KEY ?? '').trim();
+  if (anonKey) {
+    return { key: anonKey, mode: 'anon' };
+  }
+  throw new Error(
+    'Missing required Supabase key: set SUPABASE_SERVICE_ROLE_KEY or SUPABASE_ANON_KEY',
+  );
 }
 
 function clampScore(value) {
@@ -80,6 +98,20 @@ function containsTerm(haystackLower, term) {
   if (!clean) return false;
   const pattern = new RegExp(`(^|[^a-z0-9+])${escapeRegExp(clean)}([^a-z0-9+#]|$)`, 'i');
   return pattern.test(haystackLower);
+}
+
+function toIsoSafe(rawDate, fallbackIso) {
+  if (typeof rawDate === 'number' && Number.isFinite(rawDate)) {
+    const ms = rawDate < 1e12 ? rawDate * 1000 : rawDate;
+    return new Date(ms).toISOString();
+  }
+  if (typeof rawDate === 'string' && rawDate.trim()) {
+    const parsed = Date.parse(rawDate);
+    if (!Number.isNaN(parsed)) {
+      return new Date(parsed).toISOString();
+    }
+  }
+  return fallbackIso;
 }
 
 function createDefaultState(nowIso) {
@@ -152,9 +184,11 @@ function collectResumeSkills(resumeData) {
 
 function computeMatchScore(job, resumeSkills, targetRoles) {
   const titleLower = normalizeText(job.title);
-  const tagsList = Array.isArray(job.tags) ? job.tags.map(String) : [];
+  const tagsList = Array.isArray(job.skillsRequired)
+    ? job.skillsRequired.map(String)
+    : [];
   const tagsLower = tagsList.map(normalizeText).join(' ');
-  const descLower = normalizeText(job.plainDescription);
+  const descLower = normalizeText(job.jdText);
   const fullHaystack = `${titleLower} ${tagsLower} ${descLower}`;
 
   // 1) Skill match component (0–65 pts)
@@ -167,7 +201,9 @@ function computeMatchScore(job, resumeSkills, targetRoles) {
       }
     }
     const denominator = Math.min(resumeSkills.length, 8);
-    skillPoints = Math.round((Math.min(matchedCount, denominator) / denominator) * 65);
+    skillPoints = Math.round(
+      (Math.min(matchedCount, denominator) / denominator) * 65,
+    );
   } else if (tagsList.length > 0) {
     skillPoints = 25;
   }
@@ -198,19 +234,6 @@ function computeMatchScore(job, resumeSkills, targetRoles) {
   }
 
   return clampScore(Math.max(25, skillPoints + rolePoints));
-}
-
-function matchesTargetRolesLoosely(job, targetRoles) {
-  if (targetRoles.length === 0) return true;
-  const haystack = normalizeText(
-    `${job.title} ${(job.tags ?? []).join(' ')} ${job.category ?? ''}`,
-  );
-  const tokens = targetRoles
-    .flatMap((role) => normalizeText(role).split(/[^a-z0-9]+/))
-    .filter((token) => token.length >= 3 && !['the', 'and', 'for', 'with', 'engineer'].includes(token));
-
-  if (tokens.length === 0) return true;
-  return tokens.some((token) => haystack.includes(token));
 }
 
 function computeJdSkillAlignment(jdAnalyses, resumeSkillSet) {
@@ -381,18 +404,32 @@ function buildNudges(state, prevLastActivityIso, nowMs) {
   return nudges;
 }
 
+function getSourceBadgeColors(source) {
+  if (source === 'Remotive') return { bg: '#EFF6FF', color: '#1D4ED8' };
+  if (source === 'Arbeitnow') return { bg: '#FFFBEB', color: '#B45309' };
+  if (source === 'Adzuna') return { bg: '#ECFDF5', color: '#047857' };
+  return { bg: '#F1F5F9', color: '#334155' };
+}
+
 function buildDigestHtml({
   readinessScore,
   atsScore,
   topJobs,
   newJobsCount,
+  sourceCounts,
   nudges,
   dateLabel,
 }) {
+  const sourceSummary = Object.entries(sourceCounts)
+    .map(([name, count]) => `${name}: ${count}`)
+    .join(' &middot; ');
+
   const jobRows = topJobs
     .map((job) => {
       const scoreColor = job.matchScore >= 80 ? '#059669' : '#2563EB';
       const scoreBg = job.matchScore >= 80 ? '#ECFDF5' : '#EFF6FF';
+      const src = job.source || 'Job Feed';
+      const srcColors = getSourceBadgeColors(src);
       const applyLink = job.applyUrl
         ? `<a href="${escapeHtml(job.applyUrl)}" style="display:inline-block;padding:6px 12px;background:#2563EB;color:#FFFFFF;text-decoration:none;border-radius:6px;font-size:12px;font-weight:600;">Apply &rarr;</a>`
         : '';
@@ -402,8 +439,9 @@ function buildDigestHtml({
           <td style="padding:14px 16px;border-bottom:1px solid #E2E8F0;vertical-align:top;">
             <div style="font-size:15px;font-weight:700;color:#0F172A;margin-bottom:3px;">${escapeHtml(job.title)}</div>
             <div style="font-size:13px;color:#475569;margin-bottom:8px;">${escapeHtml(job.company)} &middot; ${escapeHtml(job.location)}</div>
-            <div style="display:flex;align-items:center;gap:8px;">
+            <div>
               <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:${scoreBg};color:${scoreColor};font-size:12px;font-weight:700;">${job.matchScore}% match</span>
+              <span style="display:inline-block;padding:3px 9px;border-radius:999px;background:${srcColors.bg};color:${srcColors.color};font-size:11px;font-weight:700;margin-left:6px;">${escapeHtml(src)}</span>
               ${job.isNew ? '<span style="display:inline-block;padding:3px 8px;border-radius:999px;background:#F1F5F9;color:#334155;font-size:11px;font-weight:600;margin-left:6px;">NEW</span>' : ''}
             </div>
           </td>
@@ -444,7 +482,7 @@ function buildDigestHtml({
         <td style="padding:24px;background:#0F172A;color:#FFFFFF;">
           <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#93C5FD;margin-bottom:6px;">The Placement Suite &middot; ${escapeHtml(dateLabel)}</div>
           <h1 style="margin:0;font-size:22px;font-weight:700;line-height:1.25;">Your Daily Placement Digest</h1>
-          <p style="margin:6px 0 0 0;font-size:13px;color:#CBD5E1;">${newJobsCount} new remote job${newJobsCount === 1 ? '' : 's'} added to your pipeline today.</p>
+          <p style="margin:6px 0 0 0;font-size:13px;color:#CBD5E1;">${newJobsCount} new unique job${newJobsCount === 1 ? '' : 's'} merged today${sourceSummary ? ` (${sourceSummary})` : ''}.</p>
         </td>
       </tr>
 
@@ -471,7 +509,7 @@ function buildDigestHtml({
 
       <tr>
         <td style="padding:24px 24px 8px 24px;">
-          <h2 style="margin:0 0 12px 0;font-size:16px;font-weight:700;color:#0F172A;">Top 5 Job Matches</h2>
+          <h2 style="margin:0 0 12px 0;font-size:16px;font-weight:700;color:#0F172A;">Top 5 Overall Job Matches</h2>
           <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border:1px solid #E2E8F0;border-radius:8px;overflow:hidden;">
             ${
               jobRows ||
@@ -492,7 +530,7 @@ function buildDigestHtml({
 
       <tr>
         <td style="padding:16px 24px;border-top:1px solid #E2E8F0;background:#F8FAFC;font-size:12px;color:#64748B;text-align:center;">
-          Sent automatically by The Placement Suite &middot; Source: Remotive Remote Jobs API &middot; Synced with Supabase
+          Sent automatically by The Placement Suite &middot; Multi-source feed (Remotive, Arbeitnow${sourceCounts.Adzuna ? ', Adzuna' : ''}) &middot; Synced with Supabase
         </td>
       </tr>
     </table>
@@ -500,9 +538,9 @@ function buildDigestHtml({
 </html>`;
 }
 
-async function fetchSupabaseState(supabaseUrl, supabaseKey) {
+async function fetchSupabaseRow(supabaseUrl, supabaseKey, rowId) {
   const baseUrl = supabaseUrl.replace(/\/+$/, '');
-  const url = `${baseUrl}/rest/v1/placement_state?id=eq.${encodeURIComponent(DEFAULT_ROW_ID)}&select=state`;
+  const url = `${baseUrl}/rest/v1/placement_state?id=eq.${encodeURIComponent(rowId)}&select=state,email`;
 
   const response = await fetch(url, {
     method: 'GET',
@@ -519,15 +557,27 @@ async function fetchSupabaseState(supabaseUrl, supabaseKey) {
   }
 
   const rows = await response.json();
-  if (!Array.isArray(rows) || rows.length === 0 || !rows[0]?.state) {
-    return null;
+  if (!Array.isArray(rows) || rows.length === 0) {
+    return { state: null, email: null };
   }
-  return rows[0].state;
+  return {
+    state: rows[0]?.state ?? null,
+    email: rows[0]?.email ?? null,
+  };
 }
 
-async function upsertSupabaseState(supabaseUrl, supabaseKey, state, nowIso) {
+async function upsertSupabaseRow(supabaseUrl, supabaseKey, rowId, email, state, nowIso) {
   const baseUrl = supabaseUrl.replace(/\/+$/, '');
   const url = `${baseUrl}/rest/v1/placement_state?on_conflict=id`;
+
+  const record = {
+    id: rowId,
+    state,
+    updated_at: nowIso,
+  };
+  if (email) {
+    record.email = email;
+  }
 
   const response = await fetch(url, {
     method: 'POST',
@@ -537,13 +587,7 @@ async function upsertSupabaseState(supabaseUrl, supabaseKey, state, nowIso) {
       'Content-Type': 'application/json',
       Prefer: 'resolution=merge-duplicates,return=minimal',
     },
-    body: JSON.stringify([
-      {
-        id: DEFAULT_ROW_ID,
-        state,
-        updated_at: nowIso,
-      },
-    ]),
+    body: JSON.stringify([record]),
   });
 
   if (!response.ok) {
@@ -552,19 +596,98 @@ async function upsertSupabaseState(supabaseUrl, supabaseKey, state, nowIso) {
   }
 }
 
-async function fetchRemotiveJobs() {
+async function fetchRemotiveJobs(nowIso) {
   const response = await fetch(REMOTIVE_API_URL, {
-    method: 'GET',
     headers: { Accept: 'application/json' },
   });
-
   if (!response.ok) {
-    const body = await response.text();
-    throw new Error(`Remotive API fetch failed (${response.status}): ${body}`);
+    throw new Error(`Remotive API failed (${response.status})`);
   }
-
   const payload = await response.json();
-  return Array.isArray(payload?.jobs) ? payload.jobs : [];
+  const raw = Array.isArray(payload?.jobs) ? payload.jobs : [];
+
+  return raw
+    .filter((item) => item?.id && item?.title)
+    .map((item) => ({
+      id: `remotive-${item.id}`,
+      title: String(item.title).trim(),
+      company: String(item.company_name ?? 'Unknown Company').trim(),
+      location:
+        String(item.candidate_required_location ?? 'Remote').trim() || 'Remote',
+      jdText: stripHtml(item.description).slice(0, 1200),
+      skillsRequired: Array.isArray(item.tags)
+        ? item.tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 8)
+        : [],
+      postedAt: toIsoSafe(item.publication_date, nowIso),
+      status: 'New',
+      source: 'Remotive',
+      applyUrl: typeof item.url === 'string' ? item.url : '',
+    }));
+}
+
+async function fetchArbeitnowJobs(nowIso) {
+  const response = await fetch(ARBEITNOW_API_URL, {
+    headers: { Accept: 'application/json' },
+  });
+  if (!response.ok) {
+    throw new Error(`Arbeitnow API failed (${response.status})`);
+  }
+  const payload = await response.json();
+  const raw = Array.isArray(payload?.data) ? payload.data : [];
+
+  return raw
+    .slice(0, 30)
+    .filter((item) => item?.slug && item?.title)
+    .map((item) => ({
+      id: `arbeitnow-${item.slug}`,
+      title: String(item.title).trim(),
+      company: String(item.company_name ?? 'Unknown Company').trim(),
+      location: item.remote
+        ? `${String(item.location ?? '').trim() || 'Europe'} (Remote)`
+        : String(item.location ?? 'Remote').trim() || 'Remote',
+      jdText: stripHtml(item.description).slice(0, 1200),
+      skillsRequired: Array.isArray(item.tags)
+        ? item.tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 8)
+        : [],
+      postedAt: toIsoSafe(item.created_at, nowIso),
+      status: 'New',
+      source: 'Arbeitnow',
+      applyUrl: typeof item.url === 'string' ? item.url : '',
+    }));
+}
+
+async function fetchAdzunaJobs(appId, appKey, targetRoles, nowIso) {
+  const role =
+    targetRoles.length > 0 && targetRoles[0].trim()
+      ? targetRoles[0].trim()
+      : 'software developer';
+  const url = `https://api.adzuna.com/v1/api/jobs/in/search/1?app_id=${encodeURIComponent(appId)}&app_key=${encodeURIComponent(appKey)}&results_per_page=20&what=${encodeURIComponent(role)}`;
+
+  const response = await fetch(url, {
+    headers: { Accept: 'application/json' },
+  });
+  if (!response.ok) {
+    throw new Error(`Adzuna API failed (${response.status})`);
+  }
+  const payload = await response.json();
+  const raw = Array.isArray(payload?.results) ? payload.results : [];
+
+  return raw
+    .filter((item) => item?.id && item?.title)
+    .map((item) => ({
+      id: `adzuna-${item.id}`,
+      title: String(item.title).trim(),
+      company: String(item.company?.display_name ?? 'Unknown Company').trim(),
+      location: String(item.location?.display_name ?? 'India').trim() || 'India',
+      jdText: stripHtml(item.description).slice(0, 1200),
+      skillsRequired: item.category?.label
+        ? [String(item.category.label).trim()]
+        : [],
+      postedAt: toIsoSafe(item.created, nowIso),
+      status: 'New',
+      source: 'Adzuna',
+      applyUrl: typeof item.redirect_url === 'string' ? item.redirect_url : '',
+    }));
 }
 
 async function sendResendEmail(apiKey, toEmail, html) {
@@ -592,9 +715,12 @@ async function sendResendEmail(apiKey, toEmail, html) {
 
 async function main() {
   const supabaseUrl = requireEnv('SUPABASE_URL');
-  const supabaseAnonKey = requireEnv('SUPABASE_ANON_KEY');
+  const { key: supabaseKey, mode: keyMode } = getSupabaseKey();
   const resendApiKey = requireEnv('RESEND_API_KEY');
   const digestToEmail = requireEnv('DIGEST_TO_EMAIL');
+  const digestUserId = (process.env.DIGEST_USER_ID ?? '').trim() || 'default';
+  const adzunaAppId = (process.env.ADZUNA_APP_ID ?? '').trim();
+  const adzunaAppKey = (process.env.ADZUNA_APP_KEY ?? '').trim();
 
   const now = new Date();
   const nowIso = now.toISOString();
@@ -607,10 +733,16 @@ async function main() {
     year: 'numeric',
   });
 
-  console.log('[daily-digest] Starting daily job fetch & email digest...');
+  console.log(
+    `[daily-digest] Starting multi-source digest (rowId=${digestUserId}, keyMode=${keyMode})...`,
+  );
 
-  // 1) Load state from Supabase
-  const remoteState = await fetchSupabaseState(supabaseUrl, supabaseAnonKey);
+  // 1) Load user state from Supabase
+  const { state: remoteState, email: rowEmail } = await fetchSupabaseRow(
+    supabaseUrl,
+    supabaseKey,
+    digestUserId,
+  );
   const currentState = remoteState ?? createDefaultState(nowIso);
   const prevLastActivityIso = currentState.lastActivity;
 
@@ -621,61 +753,82 @@ async function main() {
   const existingJobs = Array.isArray(currentState.jobMatches)
     ? currentState.jobMatches
     : [];
-  const existingIds = new Set(existingJobs.map((job) => job.id));
+  const existingById = new Map(existingJobs.map((job) => [job.id, job]));
 
   console.log(
     `[daily-digest] Loaded state (existingJobs=${existingJobs.length}, resumeSkills=${resumeSkills.length}, targetRoles=${targetRoles.length})`,
   );
 
-  // 2) Fetch live remote jobs from Remotive
-  const rawJobs = await fetchRemotiveJobs();
-  console.log(`[daily-digest] Fetched ${rawJobs.length} job(s) from Remotive.`);
-
-  const filteredRaw = rawJobs.filter((job) =>
-    matchesTargetRolesLoosely(job, targetRoles),
-  );
-  const candidateJobs = filteredRaw.length > 0 ? filteredRaw : rawJobs;
-
-  const applyUrlById = new Map();
-  const newJobRecords = [];
-
-  for (const raw of candidateJobs) {
-    if (!raw?.id || !raw?.title) continue;
-    const id = `remotive-${raw.id}`;
-    const plainDescription = stripHtml(raw.description).slice(0, 1200);
-    const applyUrl = typeof raw.url === 'string' ? raw.url : '';
-    applyUrlById.set(id, applyUrl);
-
-    if (existingIds.has(id)) continue;
-
-    const tags = Array.isArray(raw.tags)
-      ? raw.tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 8)
-      : [];
-    const matchScore = computeMatchScore(
-      { title: raw.title, tags, plainDescription },
-      resumeSkills,
-      targetRoles,
-    );
-
-    newJobRecords.push({
-      id,
-      title: String(raw.title).trim(),
-      company: String(raw.company_name ?? 'Unknown Company').trim(),
-      location: String(raw.candidate_required_location ?? 'Remote').trim() || 'Remote',
-      matchScore,
-      jdText: plainDescription,
-      skillsRequired: tags,
-      postedAt:
-        typeof raw.publication_date === 'string' && raw.publication_date
-          ? new Date(raw.publication_date).toISOString()
-          : nowIso,
-      status: 'New',
+  // 2) Fetch all configured job sources concurrently
+  const fetchTasks = [
+    { name: 'Remotive', promise: fetchRemotiveJobs(nowIso) },
+    { name: 'Arbeitnow', promise: fetchArbeitnowJobs(nowIso) },
+  ];
+  if (adzunaAppId && adzunaAppKey) {
+    fetchTasks.push({
+      name: 'Adzuna',
+      promise: fetchAdzunaJobs(adzunaAppId, adzunaAppKey, targetRoles, nowIso),
     });
-    existingIds.add(id);
+  } else {
+    console.log(
+      '[daily-digest] Adzuna skipped (ADZUNA_APP_ID / ADZUNA_APP_KEY not set).',
+    );
   }
 
-  // Merge unique new jobs into placementSuiteState.jobMatches
-  const mergedJobs = [...newJobRecords, ...existingJobs].slice(0, MAX_STORED_JOBS);
+  const results = await Promise.allSettled(fetchTasks.map((t) => t.promise));
+  const fetchedJobs = [];
+  const sourceCounts = {};
+
+  results.forEach((result, idx) => {
+    const sourceName = fetchTasks[idx].name;
+    if (result.status === 'fulfilled') {
+      sourceCounts[sourceName] = result.value.length;
+      fetchedJobs.push(...result.value);
+      console.log(
+        `[daily-digest] ${sourceName}: fetched ${result.value.length} job(s).`,
+      );
+    } else {
+      sourceCounts[sourceName] = 0;
+      console.error(
+        `[daily-digest] ${sourceName} fetch failed: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`,
+      );
+    }
+  });
+
+  // 3) Normalize, score deterministically, deduplicate, and merge
+  const newIds = new Set();
+  const seenBatchIds = new Set();
+  const newJobRecords = [];
+
+  for (const job of fetchedJobs) {
+    if (!job?.id || seenBatchIds.has(job.id)) continue;
+    seenBatchIds.add(job.id);
+
+    const existing = existingById.get(job.id);
+    if (existing) {
+      // Backfill source/applyUrl without overwriting status or losing existing entries.
+      existingById.set(job.id, {
+        ...existing,
+        source: existing.source ?? job.source,
+        applyUrl: existing.applyUrl || job.applyUrl,
+      });
+      continue;
+    }
+
+    const matchScore = computeMatchScore(job, resumeSkills, targetRoles);
+    const record = {
+      ...job,
+      matchScore,
+    };
+    newIds.add(record.id);
+    newJobRecords.push(record);
+    existingById.set(record.id, record);
+  }
+
+  // Sort merged jobMatches by matchScore descending
+  const mergedJobs = [...existingById.values()]
+    .sort((a, b) => (b.matchScore ?? 0) - (a.matchScore ?? 0))
+    .slice(0, MAX_STORED_JOBS);
 
   const nextStateBase = {
     ...currentState,
@@ -689,39 +842,39 @@ async function main() {
   };
 
   console.log(
-    `[daily-digest] Merged ${newJobRecords.length} new job(s) (total=${mergedJobs.length}, Placement Score=${nextReadinessScore.total}/100).`,
+    `[daily-digest] Added ${newJobRecords.length} new unique job(s) (total=${mergedJobs.length}, Placement Score=${nextReadinessScore.total}/100).`,
   );
 
-  // 3) Persist updated state back to Supabase
-  await upsertSupabaseState(supabaseUrl, supabaseAnonKey, updatedState, nowIso);
-  console.log('[daily-digest] Updated placement_state row (id=default) in Supabase.');
+  // 4) Persist updated state back to Supabase
+  await upsertSupabaseRow(
+    supabaseUrl,
+    supabaseKey,
+    digestUserId,
+    rowEmail,
+    updatedState,
+    nowIso,
+  );
+  console.log(
+    `[daily-digest] Upserted placement_state row (id=${digestUserId}) in Supabase.`,
+  );
 
-  // 4) Rank Top 5 digest jobs (prefer newly added high matches, then overall highest)
-  const newIdsSet = new Set(newJobRecords.map((j) => j.id));
-  const digestJobs = [...mergedJobs]
-    .sort((a, b) => {
-      const scoreDiff = (b.matchScore ?? 0) - (a.matchScore ?? 0);
-      if (scoreDiff !== 0) return scoreDiff;
-      return (newIdsSet.has(b.id) ? 1 : 0) - (newIdsSet.has(a.id) ? 1 : 0);
-    })
-    .slice(0, 5)
-    .map((job) => ({
-      ...job,
-      isNew: newIdsSet.has(job.id),
-      applyUrl: applyUrlById.get(job.id) ?? '',
-    }));
+  // 5) Build & send email with Top 5 overall matches + source badges
+  const top5 = mergedJobs.slice(0, 5).map((job) => ({
+    ...job,
+    isNew: newIds.has(job.id),
+  }));
 
   const nudges = buildNudges(updatedState, prevLastActivityIso, nowMs);
   const html = buildDigestHtml({
     readinessScore: nextReadinessScore,
     atsScore: clampScore(updatedState.resumeData?.atsScore ?? 0),
-    topJobs: digestJobs,
+    topJobs: top5,
     newJobsCount: newJobRecords.length,
+    sourceCounts,
     nudges,
     dateLabel,
   });
 
-  // 5) Send digest via Resend
   const emailResult = await sendResendEmail(resendApiKey, digestToEmail, html);
   console.log(
     `[daily-digest] Digest email sent successfully (resendId=${emailResult?.id ?? 'ok'}).`,
