@@ -85,12 +85,27 @@ function readUsers(): LocalAuthRecord[] {
   }
 }
 
-function writeUsers(users: LocalAuthRecord[]): void {
+function writeUsers(users: LocalAuthRecord[]): boolean {
   try {
     window.localStorage.setItem(USERS_KEY, JSON.stringify(users));
-  } catch {
-    // Ignore storage quota errors cleanly.
+    return true;
+  } catch (err) {
+    console.error('[auth] Failed to persist user store to localStorage', err);
+    return false;
   }
+}
+
+function timingSafeEqualHex(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function normalizeEmail(raw: string): string {
+  return raw.trim().toLowerCase();
 }
 
 function toAuthUser(record: LocalAuthRecord): AuthUser {
@@ -128,7 +143,7 @@ export async function localSignUp(params: {
   email: string;
   password: string;
 }): Promise<{ ok: boolean; user?: AuthUser; error?: string }> {
-  const email = params.email.trim().toLowerCase();
+  const email = normalizeEmail(params.email);
   const displayName = params.displayName.trim();
 
   if (!displayName) {
@@ -141,8 +156,17 @@ export async function localSignUp(params: {
     return { ok: false, error: 'Password must be at least 8 characters.' };
   }
 
+  if (typeof crypto === 'undefined' || !crypto.subtle) {
+    console.error('[auth] Web Crypto API (crypto.subtle) unavailable in this context');
+    return {
+      ok: false,
+      error: 'Secure password hashing requires HTTPS or localhost.',
+    };
+  }
+
   const users = readUsers();
-  if (users.some((u) => u.email === email)) {
+  if (users.some((u) => normalizeEmail(u.email) === email)) {
+    console.warn('[auth] Sign up rejected: email_already_exists', { email });
     return { ok: false, error: 'An account with this email already exists.' };
   }
 
@@ -157,13 +181,40 @@ export async function localSignUp(params: {
     createdAt: new Date().toISOString(),
   };
 
-  writeUsers([...users, record]);
+  if (!writeUsers([...users, record])) {
+    return {
+      ok: false,
+      error: 'Could not save account. Browser storage may be full or blocked.',
+    };
+  }
+
+  // Verify persistence immediately by reading back from the exact same store.
+  const persisted = readUsers().find((u) => u.id === record.id);
+  if (!persisted) {
+    console.error('[auth] Sign up verification failed: user missing after write', {
+      userId: record.id,
+      email,
+    });
+    return {
+      ok: false,
+      error: 'Could not verify saved account in browser storage.',
+    };
+  }
+
   const session: LocalAuthSession = {
     token: generateId('sess'),
     userId: record.id,
     createdAt: new Date().toISOString(),
   };
-  window.localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  try {
+    window.localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  } catch (err) {
+    console.error('[auth] Failed to persist session', err);
+    return {
+      ok: false,
+      error: 'Account created, but session could not be saved. Please sign in.',
+    };
+  }
 
   return { ok: true, user: toAuthUser(record) };
 }
@@ -172,19 +223,35 @@ export async function localSignIn(
   rawEmail: string,
   password: string,
 ): Promise<{ ok: boolean; user?: AuthUser; error?: string }> {
-  const email = rawEmail.trim().toLowerCase();
+  const email = normalizeEmail(rawEmail);
   if (!email || !password) {
     return { ok: false, error: 'Please enter both email and password.' };
   }
 
+  if (typeof crypto === 'undefined' || !crypto.subtle) {
+    console.error('[auth] Web Crypto API (crypto.subtle) unavailable in this context');
+    return {
+      ok: false,
+      error: 'Secure password verification requires HTTPS or localhost.',
+    };
+  }
+
   const users = readUsers();
-  const record = users.find((u) => u.email === email);
+  const record = users.find((u) => normalizeEmail(u.email) === email);
   if (!record) {
+    console.warn('[auth] Sign in failed: user_not_found', {
+      email,
+      totalStoredUsers: users.length,
+    });
     return { ok: false, error: 'Invalid email or password.' };
   }
 
   const candidateHash = await hashPassword(password, record.saltHex);
-  if (candidateHash !== record.hashHex) {
+  if (!timingSafeEqualHex(candidateHash, record.hashHex)) {
+    console.warn('[auth] Sign in failed: password_mismatch', {
+      email,
+      userId: record.id,
+    });
     return { ok: false, error: 'Invalid email or password.' };
   }
 
@@ -193,7 +260,15 @@ export async function localSignIn(
     userId: record.id,
     createdAt: new Date().toISOString(),
   };
-  window.localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  try {
+    window.localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  } catch (err) {
+    console.error('[auth] Failed to persist session on sign in', err);
+    return {
+      ok: false,
+      error: 'Could not save session. Browser storage may be full or blocked.',
+    };
+  }
 
   return { ok: true, user: toAuthUser(record) };
 }
@@ -215,7 +290,10 @@ export async function localUpdatePassword(params: {
 
   const record = users[idx];
   const currentHash = await hashPassword(params.currentPassword, record.saltHex);
-  if (currentHash !== record.hashHex) {
+  if (!timingSafeEqualHex(currentHash, record.hashHex)) {
+    console.warn('[auth] Password change failed: current_password_mismatch', {
+      userId: record.id,
+    });
     return { ok: false, error: 'Current password is incorrect.' };
   }
 
@@ -226,7 +304,12 @@ export async function localUpdatePassword(params: {
     saltHex: nextSalt,
     hashHex: nextHash,
   };
-  writeUsers(users);
+  if (!writeUsers(users)) {
+    return {
+      ok: false,
+      error: 'Could not save new password. Browser storage may be full.',
+    };
+  }
   return { ok: true };
 }
 

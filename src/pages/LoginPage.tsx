@@ -41,6 +41,15 @@ export function LoginPage() {
     return <Navigate to="/" replace />;
   }
 
+  const clearForm = () => {
+    setDisplayName('');
+    setEmail('');
+    setPassword('');
+    setConfirmPassword('');
+    setShowPassword(false);
+    setShowConfirmPassword(false);
+  };
+
   const switchMode = (next: AuthMode) => {
     setMode(next);
     setError(null);
@@ -54,22 +63,22 @@ export function LoginPage() {
     setError(null);
     setInfo(null);
 
-    const trimmedEmail = email.trim();
-    if (!trimmedEmail || !trimmedEmail.includes('@')) {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail || !normalizedEmail.includes('@')) {
       setError('Enter a valid email address.');
       return;
     }
 
     if (mode === 'magic') {
       setSubmitting(true);
-      const result = await signInWithMagicLink(trimmedEmail);
+      const result = await signInWithMagicLink(normalizedEmail);
       setSubmitting(false);
       if (!result.ok) {
         setError(result.error ?? 'Could not send email code.');
         return;
       }
       setInfo(
-        `We sent a one-time sign-in link to ${trimmedEmail}. Open it to access your workspace.`,
+        `We sent a one-time sign-in link to ${normalizedEmail}. Open it to access your workspace.`,
       );
       return;
     }
@@ -80,12 +89,13 @@ export function LoginPage() {
         return;
       }
       setSubmitting(true);
-      const result = await signInWithPassword(trimmedEmail, password);
+      const result = await signInWithPassword(normalizedEmail, password);
       setSubmitting(false);
       if (!result.ok) {
         setError(result.error ?? 'Invalid email or password.');
         return;
       }
+      clearForm();
       navigate('/', { replace: true });
       return;
     }
@@ -106,7 +116,7 @@ export function LoginPage() {
     }
 
     setSubmitting(true);
-    const result = await signUpWithPassword(trimmedName, trimmedEmail, password);
+    const result = await signUpWithPassword(trimmedName, normalizedEmail, password);
     setSubmitting(false);
 
     if (!result.ok) {
@@ -114,13 +124,12 @@ export function LoginPage() {
       return;
     }
 
+    // Clear all form inputs immediately after a successful signup.
+    clearForm();
+
     if (result.needsEmailConfirmation) {
-      setInfo(
-        `Account created for ${trimmedEmail}. Check your inbox to confirm your email before signing in.`,
-      );
       setMode('signin');
-      setPassword('');
-      setConfirmPassword('');
+      setInfo('Account created! Please sign in.');
       return;
     }
 

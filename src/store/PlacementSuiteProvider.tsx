@@ -846,7 +846,7 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
   // Auth Actions
   const signInWithPassword = useCallback(
     async (rawEmail: string, password: string): Promise<AuthResult> => {
-      const email = rawEmail.trim();
+      const email = rawEmail.trim().toLowerCase();
       if (!email || !password) {
         return { ok: false, error: 'Please enter both email and password.' };
       }
@@ -857,6 +857,21 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
           password,
         });
         if (error) {
+          console.warn('[auth] Supabase sign in failed', {
+            email,
+            status: error.status,
+            code: error.code,
+            message: error.message,
+          });
+          if (
+            error.code === 'email_not_confirmed' ||
+            error.message.toLowerCase().includes('email not confirmed')
+          ) {
+            return {
+              ok: false,
+              error: 'Please verify your email address from your inbox before signing in.',
+            };
+          }
           return { ok: false, error: error.message };
         }
         if (data.user) {
@@ -882,7 +897,7 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
       password: string,
     ): Promise<AuthResult> => {
       const displayName = rawName.trim();
-      const email = rawEmail.trim();
+      const email = rawEmail.trim().toLowerCase();
       if (!displayName) {
         return { ok: false, error: 'Please enter your full name or username.' };
       }
@@ -903,7 +918,26 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
           },
         });
         if (error) {
+          console.warn('[auth] Supabase sign up failed', {
+            email,
+            status: error.status,
+            code: error.code,
+            message: error.message,
+          });
           return { ok: false, error: error.message };
+        }
+        if (
+          data.user &&
+          Array.isArray(data.user.identities) &&
+          data.user.identities.length === 0
+        ) {
+          console.warn('[auth] Supabase sign up rejected: email_already_exists', {
+            email,
+          });
+          return {
+            ok: false,
+            error: 'An account with this email already exists. Please sign in.',
+          };
         }
         if (data.session?.user) {
           loadUserWorkspace(mapSupabaseUser(data.session.user));
@@ -924,7 +958,7 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
 
   const signInWithMagicLink = useCallback(
     async (rawEmail: string): Promise<AuthResult> => {
-      const email = rawEmail.trim();
+      const email = rawEmail.trim().toLowerCase();
       if (!email) {
         return { ok: false, error: 'Please enter a valid email address.' };
       }
@@ -964,7 +998,7 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
 
       if (supabase && currentUser.provider === 'supabase') {
         const { error: verifyErr } = await supabase.auth.signInWithPassword({
-          email: currentUser.email,
+          email: currentUser.email.trim().toLowerCase(),
           password: currentPassword,
         });
         if (verifyErr) {
