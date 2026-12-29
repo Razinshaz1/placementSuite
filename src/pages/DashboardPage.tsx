@@ -218,7 +218,7 @@ export function DashboardPage() {
                     <span className={nudgeDotClass(nudge.priority)}>
                       {nudge.priority}
                     </span>
-                    <span className="ledger-row__desc" style={{ color: '#0F172A' }}>
+                    <span className="ledger-row__desc" style={{ color: 'var(--ink)' }}>
                       {nudge.message}
                     </span>
                     <Link to={nudge.actionPath} className="link-blue" style={{ fontSize: '12.5px' }}>

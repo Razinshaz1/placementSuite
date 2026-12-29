@@ -28,6 +28,7 @@ function formatDate(iso: string): string {
 
 function statusSelectClass(stage: ApplicationStage): string {
   if (stage === 'Offer') return 'status-select status-select--ok';
+  if (stage === 'Applied') return 'status-select status-select--applied';
   if (stage === 'Interview Scheduled' || stage === 'Interview Completed') {
     return 'status-select status-select--blue';
   }

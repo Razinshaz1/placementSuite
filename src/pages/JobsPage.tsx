@@ -557,16 +557,7 @@ export function JobsPage() {
             </div>
 
             <div className="drawer__body">
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '20px',
-                  paddingBottom: '16px',
-                  borderBottom: '1px solid #E2E8F0',
-                  fontSize: '13px',
-                }}
-              >
+              <div className="drawer__meta-strip">
                 <span className="match-val">
                   <span className="match-val__bar" aria-hidden="true">
                     <span

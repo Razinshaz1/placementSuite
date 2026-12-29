@@ -17,7 +17,7 @@ export function nowIso(): string {
 
 export function createEmptyResumeData(
   template: ResumeTemplate = 'Classic',
-  themeColor = '#2563EB',
+  themeColor = '#0D5249',
 ): ResumeData {
   return {
     personalInfo: {
@@ -45,7 +45,7 @@ export function createEmptyResumeData(
 
 export function createSampleResumeData(
   template: ResumeTemplate = 'Classic',
-  themeColor = '#2563EB',
+  themeColor = '#0D5249',
 ): ResumeData {
   const draft: ResumeData = {
     personalInfo: {

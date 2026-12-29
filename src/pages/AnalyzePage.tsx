@@ -13,6 +13,30 @@ import { getLatestJdAnalysis } from '../store/suiteSelectors';
 import { usePlacementSuite } from '../store/usePlacementSuite';
 import type { JdAnalysis, JobMatch } from '../types/suite';
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function renderHighlightedJd(text: string, matchedSkills: string[]) {
+  if (!text.trim() || matchedSkills.length === 0) return text;
+  const sorted = [...matchedSkills].sort((a, b) => b.length - a.length);
+  const pattern = new RegExp(
+    `(${sorted.map(escapeRegExp).join('|')})`,
+    'gi',
+  );
+  const parts = text.split(pattern);
+  const lowerSet = new Set(matchedSkills.map((s) => s.toLowerCase()));
+  return parts.map((part, idx) =>
+    lowerSet.has(part.toLowerCase()) ? (
+      <mark key={`${part}-${idx}`} className="kw-mark">
+        {part}
+      </mark>
+    ) : (
+      <span key={idx}>{part}</span>
+    ),
+  );
+}
+
 interface AnalyzerFormProps {
   initialJob: JobMatch | null;
   initialAnalysis: JdAnalysis | null;
@@ -260,9 +284,9 @@ export function AnalyzePage() {
           />
 
           {state.jdAnalyses.length > 0 ? (
-            <div className="section" style={{ paddingTop: '12px', borderTop: '1px solid #E2E8F0' }}>
+            <div className="surface-block">
               <h2 className="section-title">Recent analyses</h2>
-              <div className="ledger" style={{ borderTop: 'none' }}>
+              <div className="ledger" style={{ borderTop: 'none', borderBottom: 'none' }}>
                 {state.jdAnalyses.map((item) => {
                   const isCurrent = activeAnalysis?.id === item.id;
                   return (
@@ -276,7 +300,7 @@ export function AnalyzePage() {
                       <div className="ledger-row__main">
                         <span
                           className="ledger-row__title"
-                          style={isCurrent ? { color: '#2563EB' } : undefined}
+                          style={isCurrent ? { color: 'var(--primary)' } : undefined}
                         >
                           {item.role}
                         </span>
@@ -346,8 +370,41 @@ export function AnalyzePage() {
               </div>
 
               <div className="analyze-result-block">
-                <h3 className="section-title">Key skills</h3>
-                <div>
+                <div className="section-head">
+                  <h3 className="section-title">Hard skills coverage</h3>
+                  <span className="mint-chip">
+                    {alignment.matched.length}/{alignment.allSkills.length} matched
+                  </span>
+                </div>
+                <div className="skill-bars">
+                  {SKILL_CATEGORY_ORDER.map((category) => {
+                    const skills = alignment.categorized[category];
+                    if (skills.length === 0) return null;
+                    const hitCount = skills.filter((skill) =>
+                      alignment.matched.some(
+                        (m) => m.skill.toLowerCase() === skill.toLowerCase(),
+                      ),
+                    ).length;
+                    const pct = Math.round((hitCount / skills.length) * 100);
+                    return (
+                      <div key={category} className="skill-bar-row">
+                        <span className="skill-bar-row__label">
+                          {SKILL_CATEGORY_LABELS[category]}
+                        </span>
+                        <div className="skill-bar-row__track" aria-hidden="true">
+                          <div
+                            className="skill-bar-row__fill"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        <span className="skill-bar-row__val">
+                          {hitCount}/{skills.length}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div style={{ paddingTop: '6px' }}>
                   {SKILL_CATEGORY_ORDER.map((category) => {
                     const skills = alignment.categorized[category];
                     if (skills.length === 0) return null;
@@ -363,8 +420,8 @@ export function AnalyzePage() {
                             );
                             return (
                               <span key={skill}>
-                                {idx > 0 ? ', ' : ''}
-                                <span className={matched ? undefined : 'cat-line__miss'}>
+                                {idx > 0 ? ' ' : ''}
+                                <span className={matched ? 'mint-chip' : 'cat-line__miss'}>
                                   {skill}
                                 </span>
                               </span>
@@ -376,6 +433,21 @@ export function AnalyzePage() {
                   })}
                 </div>
               </div>
+
+              {activeAnalysis.jdText.trim() ? (
+                <div className="analyze-result-block">
+                  <div className="section-head">
+                    <h3 className="section-title">Highlighted keywords in JD</h3>
+                    <span className="section-meta">Matched terms</span>
+                  </div>
+                  <div className="jd-highlight-box">
+                    {renderHighlightedJd(
+                      activeAnalysis.jdText,
+                      alignment.matched.map((m) => m.skill),
+                    )}
+                  </div>
+                </div>
+              ) : null}
 
               <div className="analyze-result-block">
                 <div className="section-head">

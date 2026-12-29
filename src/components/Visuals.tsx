@@ -1,14 +1,14 @@
 import type { ReactNode } from 'react';
 
 const PASTEL_PALETTES = [
-  { bg: '#EFF6FF', fg: '#1D4ED8' }, // soft blue
-  { bg: '#ECFDF5', fg: '#047857' }, // soft emerald
-  { bg: '#FEF3C7', fg: '#92400E' }, // soft sand
-  { bg: '#F1F5F9', fg: '#334155' }, // soft slate
-  { bg: '#FCE7F3', fg: '#9D174D' }, // soft rose
+  { bg: '#D5EFEA', fg: '#0D5249' }, // mint / deep teal
+  { bg: '#FEF6E4', fg: '#7A5309' }, // warm amber
   { bg: '#E0F2FE', fg: '#0369A1' }, // soft sky
-  { bg: '#CCFBF1', fg: '#115E59' }, // soft teal
-  { bg: '#FEE2E2', fg: '#991B1B' }, // soft coral
+  { bg: '#EDF5F3', fg: '#0F5A50' }, // sage tint
+  { bg: '#DCFCE7', fg: '#166534' }, // soft emerald
+  { bg: '#F3EEE6', fg: '#5C4A32' }, // warm sand
+  { bg: '#E6F4F1', fg: '#0B463F' }, // pale teal
+  { bg: '#FCEAE8', fg: '#8B2E24' }, // muted terracotta
 ];
 
 function hashString(input: string): number {
@@ -20,10 +20,7 @@ function hashString(input: string): number {
 }
 
 function getInitials(name: string): string {
-  const words = name
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
+  const words = name.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return '?';
   if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
   return `${words[0][0]}${words[1][0]}`.toUpperCase();
@@ -59,7 +56,7 @@ export function CompanyBadge({
 export function ScoreRing({
   value,
   size = 44,
-  strokeWidth = 4,
+  strokeWidth = 4.5,
 }: {
   value: number;
   size?: number;
@@ -69,8 +66,7 @@ export function ScoreRing({
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - clamped / 100);
-  const strokeColor =
-    clamped >= 75 ? '#10B981' : clamped >= 45 ? '#2563EB' : '#0F172A';
+  const strokeColor = clamped >= 70 ? '#0D5249' : '#7AC7B8';
 
   return (
     <svg
@@ -85,7 +81,7 @@ export function ScoreRing({
         cy={size / 2}
         r={radius}
         fill="none"
-        stroke="#E2E8F0"
+        stroke="#EDF5F3"
         strokeWidth={strokeWidth}
       />
       <circle
@@ -151,12 +147,11 @@ export function TrendSparkline({ points }: { points: TrendPoint[] }) {
     >
       <defs>
         <linearGradient id="suite-trend-fill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#2563EB" stopOpacity="0.12" />
-          <stop offset="100%" stopColor="#2563EB" stopOpacity="0.01" />
+          <stop offset="0%" stopColor="#7AC7B8" stopOpacity="0.34" />
+          <stop offset="100%" stopColor="#D5EFEA" stopOpacity="0.04" />
         </linearGradient>
       </defs>
 
-      {/* Subtle horizontal gridlines */}
       {[0, 50, 100].map((tick) => {
         const y = padTop + chartH - (tick / maxScore) * chartH;
         return (
@@ -166,14 +161,13 @@ export function TrendSparkline({ points }: { points: TrendPoint[] }) {
             y1={y}
             x2={width - padX}
             y2={y}
-            stroke="#E2E8F0"
+            stroke="#E3ECEA"
             strokeDasharray={tick === 0 ? undefined : '3 3'}
             strokeWidth="1"
           />
         );
       })}
 
-      {/* Activity bars along baseline */}
       {coords.map((c) => {
         const barH = c.activity > 0 ? Math.max(6, (c.activity / maxAct) * 34) : 0;
         return barH > 0 ? (
@@ -183,32 +177,30 @@ export function TrendSparkline({ points }: { points: TrendPoint[] }) {
             y={padTop + chartH - barH}
             width={barW}
             height={barH}
-            rx="3"
-            fill="#E2E8F0"
+            rx="4"
+            fill="#D5EFEA"
           />
         ) : null;
       })}
 
-      {/* Area & trend line */}
       <path d={areaPath} fill="url(#suite-trend-fill)" />
       <path
         d={linePath}
         fill="none"
-        stroke="#0F172A"
-        strokeWidth="2"
+        stroke="#0D5249"
+        strokeWidth="2.25"
         strokeLinejoin="round"
         strokeLinecap="round"
       />
 
-      {/* Data nodes & x-axis labels */}
       {coords.map((c, idx) => (
         <g key={`pt-${c.label}-${idx}`}>
           <circle
             cx={c.x}
             cy={c.y}
-            r="3.2"
-            fill="#FFFFFF"
-            stroke={idx === coords.length - 1 ? '#2563EB' : '#0F172A'}
+            r="3.5"
+            fill={idx === coords.length - 1 ? '#0D5249' : '#FFFFFF'}
+            stroke="#0D5249"
             strokeWidth="2"
           />
           <text
@@ -216,8 +208,8 @@ export function TrendSparkline({ points }: { points: TrendPoint[] }) {
             y={height - 6}
             textAnchor="middle"
             fontSize="10.5"
-            fill="#64748B"
-            fontFamily="Inter, system-ui, sans-serif"
+            fill="#566B67"
+            fontFamily="'Plus Jakarta Sans', system-ui, sans-serif"
           >
             {c.label}
           </text>

@@ -30,12 +30,12 @@ import type {
 const TEMPLATES: ResumeTemplate[] = ['Classic', 'Modern', 'Minimal'];
 
 const THEME_SWATCHES = [
-  { name: 'Slate', hex: '#0F172A' },
-  { name: 'Blue', hex: '#2563EB' },
-  { name: 'Emerald', hex: '#059669' },
-  { name: 'Teal', hex: '#0D9488' },
-  { name: 'Amber', hex: '#B45309' },
-  { name: 'Crimson', hex: '#BE123C' },
+  { name: 'Forest Teal', hex: '#0D5249' },
+  { name: 'Sage Pine', hex: '#0F5A50' },
+  { name: 'Deep Slate', hex: '#112220' },
+  { name: 'Warm Amber', hex: '#B45309' },
+  { name: 'Ocean Blue', hex: '#0369A1' },
+  { name: 'Crimson', hex: '#991B1B' },
 ];
 
 type SectionKey =
@@ -533,14 +533,9 @@ export function ResumePage() {
 
           {uploadError ? (
             <div
-              className="notice"
+              className="notice notice--err"
               role="alert"
-              style={{
-                marginBottom: '16px',
-                background: '#FEF2F2',
-                borderColor: '#FECACA',
-                color: '#B91C1C',
-              }}
+              style={{ marginBottom: '16px' }}
             >
               <span>{uploadError}</span>
               <button

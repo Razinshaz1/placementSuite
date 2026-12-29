@@ -25,7 +25,7 @@ export function ResumePreview({ resumeData }: { resumeData: ResumeData }) {
     themeColor,
   } = resumeData;
 
-  const accent = themeColor || '#2563EB';
+  const accent = themeColor || '#0D5249';
   const contactItems = [
     personalInfo.email,
     personalInfo.phone,
@@ -93,14 +93,14 @@ export function ResumePreview({ resumeData }: { resumeData: ResumeData }) {
           <header className="rs-header" style={headerStyle}>
             <h1
               className="rs-name"
-              style={template === 'Modern' ? { color: '#FFFFFF' } : { color: '#0F172A' }}
+              style={template === 'Modern' ? { color: '#FFFFFF' } : { color: '#112220' }}
             >
               {personalInfo.name.trim() || 'Your Name'}
             </h1>
             {contactItems.length > 0 ? (
               <p
                 className="rs-contact"
-                style={template === 'Modern' ? { color: '#E2E8F0' } : undefined}
+                style={template === 'Modern' ? { color: '#D5EFEA' } : undefined}
               >
                 {contactItems.join('  ·  ')}
               </p>
