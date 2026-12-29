@@ -1,33 +1,22 @@
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, X } from 'lucide-react';
-import { PipelineStrip } from '../components/PipelineStrip';
-import { getRouteByPath } from '../data/routes';
+import { ArrowRight, X } from 'lucide-react';
 import type { NotificationPriority } from '../store/notificationEngine';
 import {
   computeContribution,
   READINESS_WEIGHTS,
 } from '../store/suiteReadiness';
 import {
-  APPLICATION_STAGE_ORDER,
-  getApplicationStageCounts,
   getLatestJdAnalysis,
   getNextActionRecommendation,
-  getResumeSkillList,
   getTopJobMatches,
   getWeakSkills,
 } from '../store/suiteSelectors';
 import { usePlacementSuite } from '../store/usePlacementSuite';
 
-const REASON_LABELS = {
-  both: 'Missing · Practice',
-  missing: 'Missing from Resume',
-  practice: 'Needs Practice',
-} as const;
-
-function nudgePriorityClass(priority: NotificationPriority): string {
-  if (priority === 'High') return 'tag tag--accent';
-  if (priority === 'Medium') return 'tag tag--medium';
-  return 'tag';
+function nudgeDotClass(priority: NotificationPriority): string {
+  if (priority === 'High') return 'status-dot status-dot--err';
+  if (priority === 'Medium') return 'status-dot status-dot--warn';
+  return 'status-dot';
 }
 
 export function DashboardPage() {
@@ -39,486 +28,226 @@ export function DashboardPage() {
     restoreDismissedNotifications,
     loadDemoData,
   } = usePlacementSuite();
-  const route = getRouteByPath('/dashboard');
 
+  const { readinessScore } = state;
   const topJobs = getTopJobMatches(state, 5);
+  const weakSkills = getWeakSkills(state, 6);
   const latestAnalysis = getLatestJdAnalysis(state);
-  const stageCounts = getApplicationStageCounts(state);
-  const weakSkills = getWeakSkills(state, 8);
   const nextAction = getNextActionRecommendation(state);
-  const resumeSkillsCount = getResumeSkillList(state).length;
-  const { readinessScore, resumeData } = state;
-
-  const isCompletelyEmpty =
-    state.jobMatches.length === 0 &&
-    state.jdAnalyses.length === 0 &&
-    state.applications.length === 0 &&
-    !resumeData.personalInfo.name;
 
   const latestAnalyzePath = latestAnalysis?.jobId
     ? `/analyze?jobId=${encodeURIComponent(latestAnalysis.jobId)}`
     : '/analyze';
 
   return (
-    <div className="page-stack">
-      <header className="page-header">
-        <p className="eyebrow">{route.eyebrow}</p>
-        <h1 className="page-title">Unified Dashboard</h1>
-        <p className="page-lead">
-          Single source of truth for your placement progress, computed deterministically
-          from <span className="font-mono">placementSuiteState</span>.
-        </p>
-        <div className="page-header__meta">
-          <span className="tag tag--accent">Step 5 · Central Readiness Engine</span>
-          <span className="tag">{state.jobMatches.length} jobs</span>
-          <span className="tag">{state.jdAnalyses.length} analyses</span>
-          <span className="tag">{state.applications.length} applications</span>
-          {isCompletelyEmpty ? (
-            <button type="button" className="btn-compact" onClick={loadDemoData}>
-              Load Demo Data
-            </button>
-          ) : null}
+    <div className="page">
+      <header className="page-head">
+        <div className="page-head__copy">
+          <h1 className="page-title">Readiness Score</h1>
+          <p className="page-sub">
+            Weighted composite score across your job matches, JD prep, resume, and applications.
+          </p>
+        </div>
+        <div className="page-head__action">
+          <Link to={nextAction.ctaPath} className="btn-primary">
+            {nextAction.ctaLabel}
+            <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
+          </Link>
         </div>
       </header>
 
-      <PipelineStrip activePath={route.path} />
-
-      {/* Central Placement Score Hero */}
-      <section className="score-hero" aria-labelledby="placement-score-heading">
-        <div className="score-hero__top">
-          <div>
-            <p className="eyebrow" style={{ marginBottom: '4px' }}>
-              Unified Placement Score
-            </p>
-            <h2 id="placement-score-heading" className="score-hero__title">
-              Placement Score: {readinessScore.total} / 100
-            </h2>
+      {/* Clean Single Score Header */}
+      <section className="score-summary" aria-label="Overall readiness score">
+        <div className="score-summary__top">
+          <div className="score-summary__figure">
+            <span className="score-summary__num">{readinessScore.total}</span>
+            <span className="score-summary__denom">/ 100</span>
           </div>
-          <span className="tag">Weighted Formula · 5 Signals</span>
+          <span className="section-meta">{nextAction.tag}</span>
         </div>
-        <div className="meter meter--lg" aria-hidden="true">
+        <div className="progress" aria-hidden="true">
           <div
-            className="meter__fill"
+            className="progress__fill progress__fill--blue"
             style={{ width: `${Math.max(0, Math.min(100, readinessScore.total))}%` }}
           />
         </div>
-        <p className="score-hero__meta">
-          Auto-recalculates whenever a job is saved, a JD is analyzed, a checklist or
-          skill rating is toggled, resume skills change, or an application moves stage.
-        </p>
+        <p className="score-summary__hint">{nextAction.message}</p>
       </section>
 
-      {/* 6) Next Action Recommendation */}
-      <section className="action-banner" aria-label="Next action recommendation">
-        <div className="action-banner__body">
-          <span className="eyebrow" style={{ margin: 0 }}>
-            Next Action · {nextAction.tag}
-          </span>
-          <p className="action-banner__text">{nextAction.message}</p>
+      {/* Contributing Signals Table */}
+      <section className="section" aria-labelledby="signals-heading">
+        <div className="section-head">
+          <h2 id="signals-heading" className="section-title">
+            Contributing signals
+          </h2>
+          <span className="section-meta">Weighted out of 100</span>
         </div>
-        <Link to={nextAction.ctaPath} className="btn-primary">
-          {nextAction.ctaLabel}
-          <ArrowRight size={15} strokeWidth={1.75} aria-hidden="true" />
-        </Link>
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Signal</th>
+                <th>Weight</th>
+                <th>Score</th>
+                <th style={{ textAlign: 'right' }}>Contribution</th>
+              </tr>
+            </thead>
+            <tbody>
+              {READINESS_WEIGHTS.map((meta) => {
+                const raw = readinessScore.breakdown[meta.key];
+                const contribution = computeContribution(raw, meta.weight);
+                return (
+                  <tr key={meta.key}>
+                    <td>
+                      <div className="cell-primary">{meta.label}</div>
+                      <div className="cell-sub">{meta.rule}</div>
+                    </td>
+                    <td className="text-muted tabular">{meta.weightPercent}</td>
+                    <td className="tabular" style={{ minWidth: '140px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <div className="progress progress--thin" style={{ maxWidth: '88px' }} aria-hidden="true">
+                          <div
+                            className="progress__fill"
+                            style={{ width: `${raw}%` }}
+                          />
+                        </div>
+                        <span>{raw}</span>
+                      </div>
+                    </td>
+                    <td
+                      className="tabular text-strong"
+                      style={{ textAlign: 'right' }}
+                    >
+                      +{contribution.toFixed(1)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </section>
 
-      {/* Behavior-Based Action Nudges (Step 7) */}
-      <section className="panel" aria-labelledby="action-nudges-heading">
-        <div className="panel__header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <h2 id="action-nudges-heading" className="section-heading">
-              Action Nudges
+      {/* Lower Two-Column Focus Area */}
+      <div className="dashboard-cols">
+        <section className="section" aria-labelledby="top-matches-heading">
+          <div className="section-head">
+            <h2 id="top-matches-heading" className="section-title">
+              Top job matches
             </h2>
-            <span
-              className={
-                notifications.length > 0 ? 'tag tag--accent' : 'tag'
-              }
-            >
-              {notifications.length} active
-            </span>
+            <Link to="/jobs" className="link-subtle">
+              View all
+              <ArrowRight size={12} strokeWidth={1.75} aria-hidden="true" />
+            </Link>
           </div>
-          {dismissedNotificationsCount > 0 ? (
-            <button
-              type="button"
-              className="btn-ghost"
-              onClick={restoreDismissedNotifications}
-            >
-              Restore {dismissedNotificationsCount} dismissed
-            </button>
+          {topJobs.length === 0 ? (
+            <div className="empty-state" style={{ padding: '24px 16px' }}>
+              <p className="empty-state__desc">No job matches yet.</p>
+              <button
+                type="button"
+                className="btn-secondary btn-sm"
+                onClick={loadDemoData}
+              >
+                Load sample data
+              </button>
+            </div>
           ) : (
-            <span className="panel__label">Behavior-Based · Live</span>
+            <div className="ledger">
+              {topJobs.map((job) => (
+                <Link
+                  key={job.id}
+                  to={`/analyze?jobId=${encodeURIComponent(job.id)}`}
+                  state={{ jobId: job.id }}
+                  className="ledger-row"
+                  style={{ padding: '12px 4px' }}
+                >
+                  <div className="ledger-row__main">
+                    <span className="ledger-row__title">{job.title}</span>
+                    <span className="ledger-row__desc">
+                      {job.company} · {job.location}
+                    </span>
+                  </div>
+                  <span className="ledger-row__metric">{job.matchScore}%</span>
+                </Link>
+              ))}
+            </div>
           )}
-        </div>
+        </section>
 
-        {notifications.length === 0 ? (
-          <p className="empty-inline__text">
-            All clear — no pending behavior-based nudges right now. Alerts clear
-            automatically once you resolve the underlying condition.
-          </p>
-        ) : (
-          <div className="nudge-strip">
-            {notifications.map((nudge) => (
-              <div key={nudge.id} className="nudge-row">
-                <div className="nudge-row__left">
-                  <span className={nudgePriorityClass(nudge.priority)}>
-                    {nudge.priority}
-                  </span>
-                  <span className="nudge-row__msg">{nudge.message}</span>
-                </div>
-                <div className="nudge-row__actions">
-                  <Link to={nudge.actionPath} className="btn-compact">
-                    {nudge.actionLabel}
-                    <ArrowRight size={12} strokeWidth={1.75} aria-hidden="true" />
-                  </Link>
+        <section className="section" aria-labelledby="next-actions-heading">
+          <div className="section-head">
+            <h2 id="next-actions-heading" className="section-title">
+              Next actions
+            </h2>
+            {dismissedNotificationsCount > 0 ? (
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={restoreDismissedNotifications}
+              >
+                Restore ({dismissedNotificationsCount})
+              </button>
+            ) : (
+              <Link to={latestAnalyzePath} className="link-subtle">
+                Open Analyzer
+                <ArrowRight size={12} strokeWidth={1.75} aria-hidden="true" />
+              </Link>
+            )}
+          </div>
+
+          {notifications.length === 0 && weakSkills.length === 0 ? (
+            <p className="section-meta" style={{ margin: 0 }}>
+              You&apos;re in good shape — no urgent gaps or reminders.
+            </p>
+          ) : (
+            <div className="ledger">
+              {notifications.map((nudge) => (
+                <div
+                  key={nudge.id}
+                  className="ledger-row"
+                  style={{ padding: '12px 4px', alignItems: 'flex-start' }}
+                >
+                  <div className="ledger-row__main" style={{ gap: '4px' }}>
+                    <span className={nudgeDotClass(nudge.priority)}>
+                      {nudge.priority}
+                    </span>
+                    <span className="ledger-row__desc" style={{ color: '#0F172A' }}>
+                      {nudge.message}
+                    </span>
+                    <Link to={nudge.actionPath} className="link-blue" style={{ fontSize: '12.5px' }}>
+                      {nudge.actionLabel}
+                      <ArrowRight size={12} strokeWidth={1.75} aria-hidden="true" />
+                    </Link>
+                  </div>
                   <button
                     type="button"
                     className="notif-dismiss"
                     onClick={() => dismissNotification(nudge.id)}
-                    aria-label={`Dismiss nudge: ${nudge.message}`}
+                    aria-label={`Dismiss: ${nudge.message}`}
                   >
-                    <X size={14} strokeWidth={1.75} aria-hidden="true" />
+                    <X size={13} strokeWidth={1.75} aria-hidden="true" />
                   </button>
                 </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* 5-Part Weighted Breakdown */}
-      <section className="panel" aria-labelledby="readiness-breakdown-heading">
-        <div className="panel__header">
-          <h2 id="readiness-breakdown-heading" className="section-heading">
-            Weighted Score Breakdown
-          </h2>
-          <span className="panel__label">Sum of Contributions</span>
-        </div>
-        <table className="route-table breakdown-table">
-          <thead>
-            <tr>
-              <th>Component</th>
-              <th>Weight</th>
-              <th>Raw Score</th>
-              <th>Contribution</th>
-            </tr>
-          </thead>
-          <tbody>
-            {READINESS_WEIGHTS.map((meta) => {
-              const raw = readinessScore.breakdown[meta.key];
-              const contribution = computeContribution(raw, meta.weight);
-              return (
-                <tr key={meta.key}>
-                  <td>
-                    <div className="state-row__main">
-                      <span className="state-row__title">{meta.label}</span>
-                      <span className="state-row__meta">{meta.rule}</span>
-                    </div>
-                    <div className="meter" aria-hidden="true">
-                      <div className="meter__fill" style={{ width: `${raw}%` }} />
-                    </div>
-                  </td>
-                  <td className="font-mono" style={{ whiteSpace: 'nowrap' }}>
-                    {meta.weightPercent}
-                  </td>
-                  <td className="font-mono" style={{ whiteSpace: 'nowrap' }}>
-                    {raw} / 100
-                  </td>
-                  <td
-                    className="font-mono text-accent-strong"
-                    style={{ whiteSpace: 'nowrap' }}
-                  >
-                    +{contribution.toFixed(1)} pts
-                  </td>
-                </tr>
-              );
-            })}
-            <tr>
-              <td style={{ fontWeight: 600 }}>Total Placement Score</td>
-              <td className="font-mono" style={{ fontWeight: 600 }}>
-                100%
-              </td>
-              <td className="font-mono text-muted">
-                clamped 0–100
-              </td>
-              <td className="font-mono text-accent-strong">
-                {readinessScore.total} / 100
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </section>
-
-      {/* 2) Resume ATS Score & 3) Latest JD Alignment */}
-      <div className="grid-2">
-        <section className="score-card" aria-labelledby="ats-score-heading">
-          <div className="score-card__top">
-            <h2 id="ats-score-heading" className="section-heading">
-              Resume ATS Score
-            </h2>
-            <span className="panel__label">Weight 25%</span>
-          </div>
-          <div className="score-card__figure">
-            <span
-              className={
-                resumeData.atsScore >= 70
-                  ? 'score-card__num'
-                  : 'score-card__num score-card__num--accent'
-              }
-            >
-              {resumeData.atsScore}
-            </span>
-            <span className="score-card__denom">/ 100</span>
-          </div>
-          <div className="meter" aria-hidden="true">
-            <div
-              className="meter__fill"
-              style={{ width: `${Math.max(0, Math.min(100, resumeData.atsScore))}%` }}
-            />
-          </div>
-          <p className="score-card__context">
-            {resumeData.personalInfo.name
-              ? `${resumeData.personalInfo.name} · ${resumeData.template} template · ${resumeSkillsCount} listed skills.`
-              : 'No resume profile saved yet. Complete basics to unlock ATS scoring.'}
-          </p>
-          <div className="score-card__footer">
-            <span className="tag">
-              {resumeData.atsScore >= 70 ? 'Target Met (70+)' : 'Target: 70+'}
-            </span>
-            <Link to="/resume" className="inline-link">
-              Improve Resume
-              <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
-            </Link>
-          </div>
-        </section>
-
-        <section className="score-card" aria-labelledby="jd-score-heading">
-          <div className="score-card__top">
-            <h2 id="jd-score-heading" className="section-heading">
-              Latest JD Alignment
-            </h2>
-            <span className="panel__label">Weight 25%</span>
-          </div>
-          {latestAnalysis ? (
-            <>
-              <div className="score-card__figure">
-                <span className="score-card__num">
-                  {readinessScore.breakdown.jdSkillAlignment}
-                </span>
-                <span className="score-card__denom">% matched</span>
-              </div>
-              <div className="meter" aria-hidden="true">
+              ))}
+              {weakSkills.length > 0 ? (
                 <div
-                  className="meter__fill"
-                  style={{
-                    width: `${Math.max(
-                      0,
-                      Math.min(100, readinessScore.breakdown.jdSkillAlignment),
-                    )}%`,
-                  }}
-                />
-              </div>
-              <p className="score-card__context">
-                Latest analyzed:{' '}
-                <strong className="text-ink-strong">
-                  {latestAnalysis.role}
-                </strong>{' '}
-                — {latestAnalysis.company} ({latestAnalysis.roundMapping.length}{' '}
-                rounds, {latestAnalysis.checklist.filter((c) => c.done).length}/
-                {latestAnalysis.checklist.length} checklist done).
-              </p>
-              <div className="score-card__footer">
-                <span className="tag">
-                  {state.jdAnalyses.length} analyzed{' '}
-                  {state.jdAnalyses.length === 1 ? 'JD' : 'JDs'}
-                </span>
-                <Link to={latestAnalyzePath} className="inline-link">
-                  Open Analysis
-                  <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
-                </Link>
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="score-card__context">
-                No job description analyzed yet. Analyze a matched role to compute round
-                mapping, skill gaps, and alignment percentage.
-              </p>
-              <div className="score-card__footer">
-                <span className="tag">No Analysis Yet</span>
-                <Link to="/analyze" className="inline-link">
-                  Analyze a JD
-                  <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
-                </Link>
-              </div>
-            </>
-          )}
-        </section>
-      </div>
-
-      {/* 4) Applications Pipeline */}
-      <section aria-labelledby="pipeline-counts-heading">
-        <div
-          className="panel__header"
-          style={{ borderBottom: 'none', marginBottom: '8px', paddingBottom: 0 }}
-        >
-          <h2 id="pipeline-counts-heading" className="section-heading">
-            Applications Pipeline
-          </h2>
-          <Link to="/applications" className="inline-link">
-            Open Tracker
-            <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
-          </Link>
-        </div>
-        <div className="stage-strip" role="list" aria-label="Application stage counts">
-          {APPLICATION_STAGE_ORDER.map((stage) => {
-            const count = stageCounts[stage];
-            const isActiveHighlight =
-              (stage === 'Offer' || stage === 'Interview Scheduled') && count > 0;
-            return (
-              <div key={stage} className="stage-cell" role="listitem">
-                <span
-                  className={
-                    isActiveHighlight
-                      ? 'stage-cell__count stage-cell__count--accent'
-                      : 'stage-cell__count'
-                  }
+                  className="ledger-row"
+                  style={{ padding: '12px 4px', flexDirection: 'column', alignItems: 'flex-start', gap: '6px' }}
                 >
-                  {count}
-                </span>
-                <span className="stage-cell__label">{stage}</span>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* 1) Daily Job Matches (top 5) & 5) Weak Skill Alert */}
-      <div className="dashboard-split">
-        <section className="panel" aria-labelledby="daily-matches-heading">
-          <div className="panel__header">
-            <h2 id="daily-matches-heading" className="section-heading">
-              Daily Job Matches
-            </h2>
-            <span className="panel__label">Top 5 · Weight 30%</span>
-          </div>
-
-          {topJobs.length === 0 ? (
-            <div className="empty-inline">
-              <p className="empty-inline__text">
-                No job matches in your global state yet. Load demo data or add jobs via
-                Job Intelligence.
-              </p>
-              <button type="button" className="btn-secondary" onClick={loadDemoData}>
-                Load Demo Data
-              </button>
-            </div>
-          ) : (
-            <div>
-              {topJobs.map((job) => (
-                <div key={job.id} className="job-row">
-                  <div className="job-row__info">
-                    <span className="job-row__title">{job.title}</span>
-                    <span className="job-row__meta">
-                      {job.company} · {job.location}
-                    </span>
-                  </div>
-                  <div className="job-row__actions">
-                    <span className="tag tag--accent">{job.matchScore}%</span>
-                    <Link
-                      to={`/analyze?jobId=${encodeURIComponent(job.id)}`}
-                      state={{ jobId: job.id }}
-                      className="btn-compact"
-                    >
-                      Analyze JD
-                      <ArrowRight size={12} strokeWidth={1.75} aria-hidden="true" />
-                    </Link>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="panel__footer-row">
-            <span className="state-row__meta">
-              Showing {topJobs.length} of {state.jobMatches.length} saved matches
-            </span>
-            <Link to="/jobs" className="inline-link">
-              View All Jobs
-              <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
-            </Link>
-          </div>
-        </section>
-
-        <section className="panel" aria-labelledby="weak-skills-heading">
-          <div className="panel__header">
-            <h2 id="weak-skills-heading" className="section-heading">
-              Weak Skill Alert
-            </h2>
-            <span className="panel__label">JD vs Resume</span>
-          </div>
-
-          {state.jdAnalyses.length === 0 ? (
-            <p className="empty-inline__text">
-              Analyze at least one job description to compare required skills against
-              your resume.
-            </p>
-          ) : weakSkills.length === 0 ? (
-            <p className="empty-inline__text">
-              All required skills from analyzed JDs are present on your resume and
-              marked known.
-            </p>
-          ) : (
-            <div className="skill-alert-list">
-              {weakSkills.map((item) => (
-                <div key={item.skill} className="skill-alert-row">
-                  <div className="skill-alert-row__main">
-                    <span className="skill-alert-row__name">{item.skill}</span>
-                    <span className="skill-alert-row__meta">
-                      {item.roles.join(', ')}
-                    </span>
-                  </div>
-                  <span
-                    className={
-                      item.reason === 'both' || item.reason === 'missing'
-                        ? 'tag tag--accent'
-                        : 'tag'
-                    }
-                  >
-                    {REASON_LABELS[item.reason]}
+                  <span className="ledger-row__title">Missing or weak skills</span>
+                  <span className="ledger-row__desc">
+                    {weakSkills.map((s) => s.skill).join(', ')}
                   </span>
+                  <Link to="/resume" className="link-blue" style={{ fontSize: '12.5px' }}>
+                    Update resume skills
+                    <ArrowRight size={12} strokeWidth={1.75} aria-hidden="true" />
+                  </Link>
                 </div>
-              ))}
+              ) : null}
             </div>
           )}
-
-          <div className="panel__footer-row">
-            <Link to="/resume" className="inline-link">
-              Update Skills
-            </Link>
-            <Link to={latestAnalyzePath} className="inline-link">
-              Practice in Analyzer
-              <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
-            </Link>
-          </div>
         </section>
       </div>
-
-      <nav className="pager" aria-label="Adjacent modules">
-        <Link to="/applications" className="pager__link">
-          <span className="pager__dir">
-            <ArrowLeft size={12} strokeWidth={1.75} aria-hidden="true" />
-            Previous
-          </span>
-          <span className="pager__title">04 · Application Tracker</span>
-        </Link>
-        <Link to="/proof" className="pager__link pager__link--next">
-          <span className="pager__dir">
-            System
-            <ArrowRight size={12} strokeWidth={1.75} aria-hidden="true" />
-          </span>
-          <span className="pager__title">Proof &amp; Verification</span>
-        </Link>
-      </nav>
     </div>
   );
 }

@@ -4,10 +4,10 @@ import { ArrowRight, Bell, X } from 'lucide-react';
 import type { NotificationPriority } from '../store/notificationEngine';
 import { usePlacementSuite } from '../store/usePlacementSuite';
 
-function priorityTagClass(priority: NotificationPriority): string {
-  if (priority === 'High') return 'tag tag--accent';
-  if (priority === 'Medium') return 'tag tag--medium';
-  return 'tag';
+function priorityDotClass(priority: NotificationPriority): string {
+  if (priority === 'High') return 'status-dot status-dot--err';
+  if (priority === 'Medium') return 'status-dot status-dot--warn';
+  return 'status-dot';
 }
 
 export function NotificationBell() {
@@ -55,29 +55,25 @@ export function NotificationBell() {
         aria-label={`Notifications (${notifications.length} active)`}
       >
         <Bell size={16} strokeWidth={1.75} aria-hidden="true" />
-        {notifications.length > 0 ? (
-          <span className="notif-badge">{notifications.length}</span>
-        ) : null}
+        {notifications.length > 0 ? <span className="notif-dot" aria-hidden="true" /> : null}
       </button>
 
       {open ? (
         <div
           className="notif-panel"
           role="dialog"
-          aria-label="Action nudges and notifications"
+          aria-label="Notifications"
         >
           <div className="notif-panel__header">
-            <span className="notif-panel__title">Action Nudges</span>
-            <span className="font-mono notif-panel__count">
-              {notifications.length} active
+            <span className="notif-panel__title">Notifications</span>
+            <span className="notif-panel__count tabular">
+              {notifications.length}
             </span>
           </div>
 
           {notifications.length === 0 ? (
             <div className="notif-empty">
-              <p className="notif-empty__text">
-                All clear — no active nudges derived from your placement state.
-              </p>
+              <p className="notif-empty__text">You&apos;re all caught up.</p>
               {dismissedNotificationsCount > 0 ? (
                 <button
                   type="button"
@@ -93,14 +89,14 @@ export function NotificationBell() {
               {notifications.map((item) => (
                 <div key={item.id} className="notif-item">
                   <div className="notif-item__top">
-                    <span className={priorityTagClass(item.priority)}>
+                    <span className={priorityDotClass(item.priority)}>
                       {item.priority}
                     </span>
                     <button
                       type="button"
                       className="notif-dismiss"
                       onClick={() => dismissNotification(item.id)}
-                      aria-label={`Dismiss notification: ${item.message}`}
+                      aria-label={`Dismiss: ${item.message}`}
                     >
                       <X size={13} strokeWidth={1.75} aria-hidden="true" />
                     </button>
@@ -108,7 +104,7 @@ export function NotificationBell() {
                   <p className="notif-item__msg">{item.message}</p>
                   <Link
                     to={item.actionPath}
-                    className="inline-link"
+                    className="link-blue"
                     onClick={() => setOpen(false)}
                   >
                     {item.actionLabel}

@@ -1,44 +1,142 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Bookmark, Check, ExternalLink, Plus } from 'lucide-react';
-import { PipelineStrip } from '../components/PipelineStrip';
-import { getRouteByPath } from '../data/routes';
-import { computeJobMatchScore, extractSkillsByCategory, flattenCategorizedSkills } from '../store/skillEngine';
+import {
+  ArrowRight,
+  Bookmark,
+  Check,
+  ExternalLink,
+  Plus,
+  Search,
+  X,
+} from 'lucide-react';
+import {
+  computeJobMatchScore,
+  extractSkillsByCategory,
+  flattenCategorizedSkills,
+} from '../store/skillEngine';
 import { usePlacementSuite } from '../store/usePlacementSuite';
 import type { JobMatch } from '../types/suite';
 
 function formatShortDate(iso: string): string {
   const time = Date.parse(iso);
-  if (Number.isNaN(time)) return 'Recent';
+  if (Number.isNaN(time)) return '—';
   return new Date(time).toLocaleDateString(undefined, {
     month: 'short',
     day: 'numeric',
   });
 }
 
+function statusDotClass(status: string): string {
+  if (status === 'Offer' || status === 'Interview Scheduled' || status === 'Interview Completed') {
+    return 'status-dot status-dot--ok';
+  }
+  if (status === 'Applied' || status === 'Saved') {
+    return 'status-dot status-dot--blue';
+  }
+  if (status === 'Rejected') {
+    return 'status-dot status-dot--err';
+  }
+  return 'status-dot';
+}
+
 export function JobsPage() {
   const { state, saveJob, addApplication, loadDemoData } = usePlacementSuite();
-  const route = getRouteByPath('/jobs');
 
+  const [query, setQuery] = useState('');
+  const [roleFilter, setRoleFilter] = useState('All');
+  const [locationFilter, setLocationFilter] = useState('All');
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [minMatchFilter, setMinMatchFilter] = useState('0');
+  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
+
+  // Add-job form fields
   const [title, setTitle] = useState('');
   const [company, setCompany] = useState('');
   const [location, setLocation] = useState('Remote');
   const [skillsInput, setSkillsInput] = useState('');
   const [jdText, setJdText] = useState('');
 
-  const savedJobIds = new Set(
-    state.applications
-      .filter((app) => app.jobId)
-      .map((app) => app.jobId),
+  useEffect(() => {
+    if (!selectedJobId) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSelectedJobId(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedJobId]);
+
+  const savedJobIds = useMemo(
+    () =>
+      new Set(state.applications.filter((app) => app.jobId).map((app) => app.jobId)),
+    [state.applications],
   );
-  const analyzedJobIds = new Set(
-    state.jdAnalyses.filter((a) => a.jobId).map((a) => a.jobId),
+  const analyzedJobIds = useMemo(
+    () => new Set(state.jdAnalyses.filter((a) => a.jobId).map((a) => a.jobId)),
+    [state.jdAnalyses],
   );
 
-  const sortedJobs = [...state.jobMatches].sort(
-    (a, b) => b.matchScore - a.matchScore,
-  );
+  const locationOptions = useMemo(() => {
+    const unique = new Set<string>();
+    for (const job of state.jobMatches) {
+      if (job.location.trim()) unique.add(job.location.trim());
+    }
+    return [...unique].sort();
+  }, [state.jobMatches]);
+
+  const statusOptions = useMemo(() => {
+    const unique = new Set<string>(['New', 'Saved', 'Applied']);
+    for (const job of state.jobMatches) {
+      if (job.status.trim()) unique.add(job.status.trim());
+    }
+    return [...unique];
+  }, [state.jobMatches]);
+
+  const filteredJobs = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const minScore = Number(minMatchFilter) || 0;
+
+    return [...state.jobMatches]
+      .filter((job) => {
+        if (q) {
+          const hay = `${job.title} ${job.company} ${job.location} ${job.skillsRequired.join(' ')}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        if (roleFilter !== 'All') {
+          if (!job.title.toLowerCase().includes(roleFilter.toLowerCase())) {
+            return false;
+          }
+        }
+        if (locationFilter !== 'All' && job.location !== locationFilter) {
+          return false;
+        }
+        if (statusFilter !== 'All' && job.status !== statusFilter) {
+          return false;
+        }
+        if (job.matchScore < minScore) return false;
+        return true;
+      })
+      .sort((a, b) => b.matchScore - a.matchScore);
+  }, [state.jobMatches, query, roleFilter, locationFilter, statusFilter, minMatchFilter]);
+
+  const selectedJob = selectedJobId
+    ? state.jobMatches.find((job) => job.id === selectedJobId) ?? null
+    : null;
+
+  const hasActiveFilters =
+    query.trim().length > 0 ||
+    roleFilter !== 'All' ||
+    locationFilter !== 'All' ||
+    statusFilter !== 'All' ||
+    minMatchFilter !== '0';
+
+  const clearFilters = () => {
+    setQuery('');
+    setRoleFilter('All');
+    setLocationFilter('All');
+    setStatusFilter('All');
+    setMinMatchFilter('0');
+  };
 
   const handleSaveJob = (job: JobMatch) => {
     const nextStatus =
@@ -50,7 +148,7 @@ export function JobsPage() {
         company: job.company,
         role: job.title,
         stage: 'Saved',
-        notes: 'Saved from Job Intelligence Engine.',
+        notes: 'Saved from Job Intelligence.',
       });
     }
   };
@@ -66,8 +164,7 @@ export function JobsPage() {
     const extracted = flattenCategorizedSkills(
       extractSkillsByCategory(jdText, explicitSkills),
     );
-    const skillsRequired =
-      extracted.length > 0 ? extracted : explicitSkills;
+    const skillsRequired = extracted.length > 0 ? extracted : explicitSkills;
     const matchScore = computeJobMatchScore(
       skillsRequired,
       state.resumeData.skills,
@@ -83,9 +180,11 @@ export function JobsPage() {
       skillsRequired,
       postedAt: new Date().toISOString(),
       status: 'New',
+      source: 'Manual',
     };
 
     saveJob(newJob);
+    setSelectedJobId(newJob.id);
     setTitle('');
     setCompany('');
     setLocation('Remote');
@@ -95,107 +194,102 @@ export function JobsPage() {
   };
 
   return (
-    <div className="page-stack">
-      <header className="page-header">
-        <p className="eyebrow">{route.eyebrow}</p>
-        <h1 className="page-title">{route.title}</h1>
-        <p className="page-lead">{route.summary}</p>
-        <div className="page-header__meta">
-          <span className="tag tag--accent">Step 4 · Automated Handoff</span>
-          <span className="tag">{state.jobMatches.length} job matches</span>
-          <span className="tag">Work Mode: {state.preferences.workMode}</span>
-          <span className="tag">Placement Score: {state.readinessScore.total}/100</span>
+    <div className="page">
+      <header className="page-head">
+        <div className="page-head__copy">
+          <h1 className="page-title">Job Intelligence</h1>
+          <p className="page-sub">
+            Review matched roles, inspect details, and send shortlisted JDs straight to the analyzer.
+          </p>
         </div>
-        <div className="cta-row">
+        <div className="page-head__action">
           <button
             type="button"
             className="btn-primary"
             onClick={() => setShowAddForm((prev) => !prev)}
           >
-            <Plus size={15} strokeWidth={1.75} aria-hidden="true" />
-            {showAddForm ? 'Close Job Form' : 'Add Job Opening'}
+            {showAddForm ? (
+              <>
+                <X size={14} strokeWidth={1.75} aria-hidden="true" />
+                Close
+              </>
+            ) : (
+              <>
+                <Plus size={14} strokeWidth={1.75} aria-hidden="true" />
+                Add Job
+              </>
+            )}
           </button>
-          {state.jobMatches.length === 0 ? (
-            <button type="button" className="btn-secondary" onClick={loadDemoData}>
-              Load Demo Data
-            </button>
-          ) : null}
         </div>
       </header>
 
-      <PipelineStrip activePath={route.path} />
-
       {showAddForm ? (
-        <section className="panel" aria-label="Add new job opening">
-          <div className="panel__header">
-            <h2 className="section-heading">Add Job Opening</h2>
-            <span className="panel__label">Deterministic Match Scoring</span>
-          </div>
-          <form className="suite-form" onSubmit={handleAddCustomJob}>
-            <div className="grid-2">
+        <section className="add-job-panel" aria-label="Add job opening">
+          <form className="form-stack" onSubmit={handleAddCustomJob}>
+            <div className="field-grid-2">
               <label className="field">
-                <span className="field__label">Role Title *</span>
+                <span className="field__label">Role Title</span>
                 <input
                   type="text"
-                  className="field__input"
+                  className="input"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. Frontend Engineer"
+                  placeholder="Frontend Engineer"
                   required
                 />
               </label>
               <label className="field">
-                <span className="field__label">Company *</span>
+                <span className="field__label">Company</span>
                 <input
                   type="text"
-                  className="field__input"
+                  className="input"
                   value={company}
                   onChange={(e) => setCompany(e.target.value)}
-                  placeholder="e.g. Linear"
+                  placeholder="Stripe"
                   required
                 />
               </label>
             </div>
-            <div className="grid-2">
+            <div className="field-grid-2">
               <label className="field">
                 <span className="field__label">Location</span>
                 <input
                   type="text"
-                  className="field__input"
+                  className="input"
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
-                  placeholder="e.g. Bengaluru (Hybrid)"
+                  placeholder="Remote"
                 />
               </label>
               <label className="field">
                 <span className="field__label">Required Skills (comma-separated)</span>
                 <input
                   type="text"
-                  className="field__input"
+                  className="input"
                   value={skillsInput}
                   onChange={(e) => setSkillsInput(e.target.value)}
-                  placeholder="React, TypeScript, Docker, AWS"
+                  placeholder="React, TypeScript, SQL"
                 />
               </label>
             </div>
             <label className="field">
-              <span className="field__label">Full Job Description *</span>
+              <span className="field__label">Job Description</span>
               <textarea
-                className="field__textarea"
+                className="textarea"
                 rows={4}
                 value={jdText}
                 onChange={(e) => setJdText(e.target.value)}
-                placeholder="Paste the complete job description so skills can be extracted automatically."
+                placeholder="Paste the full job description..."
                 required
               />
             </label>
-            <div className="cta-row" style={{ marginTop: 0 }}>
+            <div style={{ display: 'flex', gap: '8px' }}>
               <button type="submit" className="btn-primary">
-                Save to Job Matches
+                Save Job
               </button>
               <button
                 type="button"
-                className="btn-ghost"
+                className="btn-secondary"
                 onClick={() => setShowAddForm(false)}
               >
                 Cancel
@@ -205,119 +299,342 @@ export function JobsPage() {
         </section>
       ) : null}
 
-      {sortedJobs.length === 0 ? (
-        <section className="placeholder-frame">
-          <p className="eyebrow eyebrow--muted">Empty Pipeline</p>
-          <h2 className="placeholder-frame__title">No job matches saved yet</h2>
-          <p className="placeholder-frame__text">
-            Add a custom job opening or load demo data to test saving roles and handing
-            them directly into the JD Analyzer.
+      {/* Clean Single-Row Search & Horizontal Filter Bar */}
+      <div className="filter-bar" role="search">
+        <div className="search-wrap">
+          <Search
+            size={14}
+            strokeWidth={1.75}
+            className="search-wrap__icon"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            className="input"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search role, company, or skill…"
+            aria-label="Search jobs"
+          />
+        </div>
+
+        <select
+          className="select"
+          value={roleFilter}
+          onChange={(e) => setRoleFilter(e.target.value)}
+          aria-label="Filter by role"
+        >
+          <option value="All">All roles</option>
+          <option value="Frontend">Frontend</option>
+          <option value="Full-Stack">Full-Stack</option>
+          <option value="Backend">Backend</option>
+          <option value="Product">Product</option>
+          {state.preferences.targetRoles.map((role) => (
+            <option key={role} value={role}>
+              {role}
+            </option>
+          ))}
+        </select>
+
+        <select
+          className="select"
+          value={locationFilter}
+          onChange={(e) => setLocationFilter(e.target.value)}
+          aria-label="Filter by location"
+        >
+          <option value="All">All locations</option>
+          {locationOptions.map((loc) => (
+            <option key={loc} value={loc}>
+              {loc}
+            </option>
+          ))}
+        </select>
+
+        <select
+          className="select"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          aria-label="Filter by status"
+        >
+          <option value="All">All statuses</option>
+          {statusOptions.map((status) => (
+            <option key={status} value={status}>
+              {status}
+            </option>
+          ))}
+        </select>
+
+        <select
+          className="select"
+          value={minMatchFilter}
+          onChange={(e) => setMinMatchFilter(e.target.value)}
+          aria-label="Filter by match score"
+        >
+          <option value="0">Any match</option>
+          <option value="60">60%+</option>
+          <option value="75">75%+</option>
+          <option value="85">85%+</option>
+        </select>
+
+        {hasActiveFilters ? (
+          <button type="button" className="btn-ghost" onClick={clearFilters}>
+            Reset
+          </button>
+        ) : null}
+      </div>
+
+      {/* Table View */}
+      {state.jobMatches.length === 0 ? (
+        <div className="empty-state">
+          <p className="empty-state__title">No jobs tracked yet</p>
+          <p className="empty-state__desc">
+            Add a job opening manually or load sample data in Settings to explore matching and analysis.
           </p>
-          <div className="cta-row">
+          <div className="empty-state__actions">
+            <button type="button" className="btn-primary" onClick={() => setShowAddForm(true)}>
+              Add Job
+            </button>
             <button type="button" className="btn-secondary" onClick={loadDemoData}>
-              Load Demo Data
+              Load sample data
             </button>
           </div>
-        </section>
+        </div>
+      ) : filteredJobs.length === 0 ? (
+        <div className="empty-state">
+          <p className="empty-state__title">No matching jobs</p>
+          <p className="empty-state__desc">
+            Try loosening your search query or clearing the active filters.
+          </p>
+          <div className="empty-state__actions">
+            <button type="button" className="btn-secondary" onClick={clearFilters}>
+              Clear filters
+            </button>
+          </div>
+        </div>
       ) : (
-        <section className="job-card-list" aria-label="Matched job listings">
-          {sortedJobs.map((job) => {
-            const isSaved = savedJobIds.has(job.id) || job.status === 'Saved';
-            const isAnalyzed = analyzedJobIds.has(job.id);
-            return (
-              <article key={job.id} className="job-card">
-                <div className="job-card__top">
-                  <div className="job-card__heading">
-                    <h2 className="job-card__title">{job.title}</h2>
-                    <p className="job-card__meta">
-                      {job.company} · {job.location} · Posted {formatShortDate(job.postedAt)}
-                    </p>
-                  </div>
-                  <div className="job-card__badges">
-                    <span className="tag tag--accent">{job.matchScore}% match</span>
-                    {job.source ? <span className="tag">{job.source}</span> : null}
-                    <span className="tag">{job.status}</span>
-                    {isAnalyzed ? <span className="tag tag--success">Analyzed</span> : null}
-                  </div>
-                </div>
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Role</th>
+                <th>Location</th>
+                <th>Match</th>
+                <th>Status</th>
+                <th>Posted</th>
+                <th style={{ textAlign: 'right' }}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredJobs.map((job) => {
+                const isSaved = savedJobIds.has(job.id) || job.status === 'Saved';
+                const isAnalyzed = analyzedJobIds.has(job.id);
+                const isSelected = selectedJobId === job.id;
 
-                <p className="job-card__jd">{job.jdText}</p>
-
-                <div className="skill-chips">
-                  {job.skillsRequired.map((skill) => (
-                    <span key={skill} className="tag">
-                      {skill}
-                    </span>
-                  ))}
-                </div>
-
-                <div className="job-card__footer">
-                  <span className="state-row__meta">
-                    {isSaved
-                      ? 'Tracked in Application Tracker'
-                      : 'Save to track in pipeline & update Placement Score'}
-                  </span>
-                  <div className="job-card__actions">
-                    {job.applyUrl ? (
-                      <a
-                        href={job.applyUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="btn-compact"
-                      >
-                        Apply
-                        <ExternalLink size={12} strokeWidth={1.75} aria-hidden="true" />
-                      </a>
-                    ) : null}
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      onClick={() => handleSaveJob(job)}
-                    >
-                      {isSaved ? (
-                        <>
-                          <Check size={14} strokeWidth={1.75} aria-hidden="true" />
-                          Saved
-                        </>
-                      ) : (
-                        <>
-                          <Bookmark size={14} strokeWidth={1.75} aria-hidden="true" />
-                          Save Job
-                        </>
-                      )}
-                    </button>
-                    <Link
-                      to={`/analyze?jobId=${encodeURIComponent(job.id)}`}
-                      state={{ jobId: job.id }}
-                      className="btn-primary"
-                    >
-                      Analyze JD
-                      <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
-                    </Link>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-        </section>
+                return (
+                  <tr
+                    key={job.id}
+                    className={isSelected ? 'row-selected' : undefined}
+                    onClick={() => setSelectedJobId(job.id)}
+                    style={{ cursor: 'pointer' }}
+                  >
+                    <td>
+                      <div className="cell-primary">{job.title}</div>
+                      <div className="cell-sub">
+                        {job.company}
+                        {job.source ? ` · ${job.source}` : ''}
+                        {isAnalyzed ? ' · Analyzed' : ''}
+                      </div>
+                    </td>
+                    <td className="text-secondary">{job.location}</td>
+                    <td>
+                      <span className="match-val">
+                        <span className="match-val__bar" aria-hidden="true">
+                          <span
+                            className={
+                              job.matchScore >= 80
+                                ? 'match-val__fill match-val__fill--high'
+                                : 'match-val__fill'
+                            }
+                            style={{ width: `${job.matchScore}%` }}
+                          />
+                        </span>
+                        {job.matchScore}%
+                      </span>
+                    </td>
+                    <td>
+                      <span className={statusDotClass(job.status)}>
+                        {job.status}
+                      </span>
+                    </td>
+                    <td className="text-muted tabular">
+                      {formatShortDate(job.postedAt)}
+                    </td>
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <div className="cell-actions">
+                        <button
+                          type="button"
+                          className="btn-ghost"
+                          onClick={() => handleSaveJob(job)}
+                        >
+                          {isSaved ? (
+                            <>
+                              <Check size={13} strokeWidth={2} aria-hidden="true" />
+                              Saved
+                            </>
+                          ) : (
+                            <>
+                              <Bookmark size={13} strokeWidth={1.75} aria-hidden="true" />
+                              Save
+                            </>
+                          )}
+                        </button>
+                        <Link
+                          to={`/analyze?jobId=${encodeURIComponent(job.id)}`}
+                          state={{ jobId: job.id }}
+                          className="link-blue"
+                        >
+                          Analyze JD
+                        </Link>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
 
-      <nav className="pager" aria-label="Adjacent modules">
-        <Link to="/" className="pager__link">
-          <span className="pager__dir">
-            <ArrowLeft size={12} strokeWidth={1.75} aria-hidden="true" />
-            Previous
-          </span>
-          <span className="pager__title">Overview</span>
-        </Link>
-        <Link to="/analyze" className="pager__link pager__link--next">
-          <span className="pager__dir">
-            Next
-            <ArrowRight size={12} strokeWidth={1.75} aria-hidden="true" />
-          </span>
-          <span className="pager__title">02 · JD Analyzer + Round Mapping</span>
-        </Link>
-      </nav>
+      {/* Slide-over Detail Drawer */}
+      {selectedJob ? (
+        <>
+          <div
+            className="drawer-backdrop"
+            onClick={() => setSelectedJobId(null)}
+            aria-hidden="true"
+          />
+          <aside
+            className="drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="job-drawer-title"
+          >
+            <div className="drawer__head">
+              <div>
+                <h2 id="job-drawer-title" className="drawer__title">
+                  {selectedJob.title}
+                </h2>
+                <p className="drawer__sub">
+                  {selectedJob.company} · {selectedJob.location}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="notif-dismiss"
+                onClick={() => setSelectedJobId(null)}
+                aria-label="Close job details"
+              >
+                <X size={16} strokeWidth={1.75} />
+              </button>
+            </div>
+
+            <div className="drawer__body">
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '20px',
+                  paddingBottom: '16px',
+                  borderBottom: '1px solid #E2E8F0',
+                  fontSize: '13px',
+                }}
+              >
+                <span className="match-val">
+                  <span className="match-val__bar" aria-hidden="true">
+                    <span
+                      className={
+                        selectedJob.matchScore >= 80
+                          ? 'match-val__fill match-val__fill--high'
+                          : 'match-val__fill'
+                      }
+                      style={{ width: `${selectedJob.matchScore}%` }}
+                    />
+                  </span>
+                  {selectedJob.matchScore}% match
+                </span>
+                <span className={statusDotClass(selectedJob.status)}>
+                  {selectedJob.status}
+                </span>
+                <span className="text-muted tabular">
+                  {formatShortDate(selectedJob.postedAt)}
+                </span>
+              </div>
+
+              <div className="section" style={{ gap: '8px' }}>
+                <h3 className="section-title">Description</h3>
+                <p className="inline-jd">{selectedJob.jdText}</p>
+              </div>
+
+              {selectedJob.skillsRequired.length > 0 ? (
+                <div className="section" style={{ gap: '8px' }}>
+                  <h3 className="section-title">Required skills</h3>
+                  <div className="plain-skill-list">
+                    {selectedJob.skillsRequired.join(' · ')}
+                  </div>
+                </div>
+              ) : null}
+
+              {selectedJob.source ? (
+                <div className="section" style={{ gap: '4px' }}>
+                  <h3 className="section-title">Source</h3>
+                  <span className="section-meta">{selectedJob.source}</span>
+                </div>
+              ) : null}
+            </div>
+
+            <div className="drawer__foot">
+              <div className="drawer__actions">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => handleSaveJob(selectedJob)}
+                >
+                  {savedJobIds.has(selectedJob.id) || selectedJob.status === 'Saved' ? (
+                    <>
+                      <Check size={14} strokeWidth={2} aria-hidden="true" />
+                      Saved
+                    </>
+                  ) : (
+                    <>
+                      <Bookmark size={14} strokeWidth={1.75} aria-hidden="true" />
+                      Save
+                    </>
+                  )}
+                </button>
+                {selectedJob.applyUrl ? (
+                  <a
+                    href={selectedJob.applyUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn-secondary"
+                  >
+                    Apply
+                    <ExternalLink size={13} strokeWidth={1.75} aria-hidden="true" />
+                  </a>
+                ) : null}
+              </div>
+              <Link
+                to={`/analyze?jobId=${encodeURIComponent(selectedJob.id)}`}
+                state={{ jobId: selectedJob.id }}
+                className="btn-primary"
+              >
+                Analyze JD
+                <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
+              </Link>
+            </div>
+          </aside>
+        </>
+      ) : null}
     </div>
   );
 }

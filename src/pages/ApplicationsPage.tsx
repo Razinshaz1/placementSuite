@@ -1,27 +1,45 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Trash2 } from 'lucide-react';
-import { PipelineStrip } from '../components/PipelineStrip';
-import { getRouteByPath } from '../data/routes';
-import { STAGE_PROGRESS_POINTS } from '../store/suiteReadiness';
-import {
-  APPLICATION_STAGE_ORDER,
-  getApplicationStageCounts,
-} from '../store/suiteSelectors';
+import { ArrowRight, MessageSquare, Trash2 } from 'lucide-react';
+import { APPLICATION_STAGE_ORDER } from '../store/suiteSelectors';
 import { usePlacementSuite } from '../store/usePlacementSuite';
 import type { ApplicationStage } from '../types/suite';
 
-type StageFilter = 'All' | ApplicationStage;
+type FilterTab = 'All' | 'Saved' | 'Applied' | 'Interview' | 'Offer' | 'Rejected';
 
-function formatTimestamp(iso: string): string {
+const FILTER_TABS: FilterTab[] = [
+  'All',
+  'Saved',
+  'Applied',
+  'Interview',
+  'Offer',
+  'Rejected',
+];
+
+function formatDate(iso: string): string {
   const time = Date.parse(iso);
   if (Number.isNaN(time)) return '—';
-  return new Date(time).toLocaleString(undefined, {
+  return new Date(time).toLocaleDateString(undefined, {
     month: 'short',
     day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
   });
+}
+
+function statusSelectClass(stage: ApplicationStage): string {
+  if (stage === 'Offer') return 'status-select status-select--ok';
+  if (stage === 'Interview Scheduled' || stage === 'Interview Completed') {
+    return 'status-select status-select--blue';
+  }
+  if (stage === 'Rejected') return 'status-select status-select--err';
+  return 'status-select';
+}
+
+function matchesTab(stage: ApplicationStage, tab: FilterTab): boolean {
+  if (tab === 'All') return true;
+  if (tab === 'Interview') {
+    return stage === 'Interview Scheduled' || stage === 'Interview Completed';
+  }
+  return stage === tab;
 }
 
 export function ApplicationsPage() {
@@ -32,11 +50,9 @@ export function ApplicationsPage() {
     removeApplication,
     loadDemoData,
   } = usePlacementSuite();
-  const route = getRouteByPath('/applications');
-  const [selectedFilter, setSelectedFilter] = useState<StageFilter>('All');
 
-  const stageCounts = getApplicationStageCounts(state);
-  const jobById = new Map(state.jobMatches.map((job) => [job.id, job]));
+  const [activeTab, setActiveTab] = useState<FilterTab>('All');
+  const [expandedNoteId, setExpandedNoteId] = useState<string | null>(null);
 
   const sortedApplications = [...state.applications].sort((a, b) => {
     const timeA = Date.parse(a.updatedAt) || 0;
@@ -44,222 +60,214 @@ export function ApplicationsPage() {
     return timeB - timeA;
   });
 
-  const filteredApplications =
-    selectedFilter === 'All'
-      ? sortedApplications
-      : sortedApplications.filter((app) => app.stage === selectedFilter);
+  const filtered = sortedApplications.filter((app) =>
+    matchesTab(app.stage, activeTab),
+  );
 
-  const filterTabs: Array<{ key: StageFilter; label: string; count: number }> = [
-    { key: 'All', label: 'All', count: state.applications.length },
-    ...APPLICATION_STAGE_ORDER.map((stage) => ({
-      key: stage,
-      label: stage,
-      count: stageCounts[stage],
-    })),
-  ];
+  const countForTab = (tab: FilterTab) =>
+    state.applications.filter((app) => matchesTab(app.stage, tab)).length;
 
-  const isHighlightedStage = (stage: ApplicationStage): boolean =>
-    stage === 'Interview Scheduled' ||
-    stage === 'Interview Completed' ||
-    stage === 'Offer';
+  const resumeLabel = `${state.resumeData.template} · ATS ${state.resumeData.atsScore}`;
 
   return (
-    <div className="page-stack">
-      <header className="page-header">
-        <p className="eyebrow">{route.eyebrow}</p>
-        <h1 className="page-title">Applications Pipeline</h1>
-        <p className="page-lead">
-          Move saved jobs smoothly across all six pipeline stages, keep notes synced to{' '}
-          <span className="font-mono">placementSuiteState</span>, and watch your
-          Placement Score update in real time.
-        </p>
-        <div className="page-header__meta">
-          <span className="tag tag--accent">Step 6 · Pipeline System</span>
-          <span className="tag">
-            Application Progress: {state.readinessScore.breakdown.applicationProgress}
-            /100 (10% weight)
-          </span>
-          <span className="tag">
-            Placement Score: {state.readinessScore.total}/100
-          </span>
+    <div className="page">
+      <header className="page-head">
+        <div className="page-head__copy">
+          <h1 className="page-title">Application Tracker</h1>
+          <p className="page-sub">
+            Track submitted roles, update stages, and keep interview notes alongside each record.
+          </p>
+        </div>
+        <div className="page-head__action">
+          <Link to="/jobs" className="btn-primary">
+            Browse Jobs
+            <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
+          </Link>
         </div>
       </header>
 
-      <PipelineStrip activePath={route.path} />
-
-      {/* Stage Filter Tabs */}
-      <div className="filter-tabs" role="tablist" aria-label="Filter applications by stage">
-        {filterTabs.map((tab) => {
-          const isActive = selectedFilter === tab.key;
+      <div className="tab-strip" role="tablist" aria-label="Filter by status">
+        {FILTER_TABS.map((tab) => {
+          const active = activeTab === tab;
           return (
             <button
-              key={tab.key}
+              key={tab}
               type="button"
               role="tab"
-              aria-selected={isActive}
-              className={isActive ? 'filter-tab filter-tab--active' : 'filter-tab'}
-              onClick={() => setSelectedFilter(tab.key)}
+              aria-selected={active}
+              className={active ? 'tab-btn tab-btn--active' : 'tab-btn'}
+              onClick={() => setActiveTab(tab)}
             >
-              <span>{tab.label}</span>
-              <span className="filter-tab__count">{tab.count}</span>
+              <span>{tab}</span>
+              <span className="tab-btn__count">{countForTab(tab)}</span>
             </button>
           );
         })}
       </div>
 
-      {/* Filtered List or Calm Empty State */}
-      {filteredApplications.length === 0 ? (
-        <section className="placeholder-frame" aria-label="No applications in stage">
-          <p className="eyebrow eyebrow--muted">
-            {selectedFilter === 'All' ? 'Empty Pipeline' : selectedFilter}
+      {filtered.length === 0 ? (
+        <div className="empty-state">
+          <p className="empty-state__title">
+            {activeTab === 'All'
+              ? 'No applications yet'
+              : `No applications in ${activeTab}`}
           </p>
-          <h2 className="placeholder-frame__title">
-            {selectedFilter === 'All'
-              ? 'No applications tracked yet'
-              : `No applications in "${selectedFilter}"`}
-          </h2>
-          <p className="placeholder-frame__text">
-            {selectedFilter === 'All'
-              ? 'Save a job in Job Intelligence to start tracking it through Applied, Interview, and Offer stages.'
-              : 'Move an application into this stage using its stage selector, or browse more opportunities in Job Intelligence.'}
+          <p className="empty-state__desc">
+            {activeTab === 'All'
+              ? 'Save a job from Job Intelligence to start tracking it through your pipeline.'
+              : 'Change an application status or switch tabs to see other roles.'}
           </p>
-          <div className="cta-row">
+          <div className="empty-state__actions">
             <Link to="/jobs" className="btn-primary">
               Browse Jobs
-              <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
             </Link>
-            {selectedFilter !== 'All' ? (
+            {activeTab !== 'All' ? (
               <button
                 type="button"
                 className="btn-secondary"
-                onClick={() => setSelectedFilter('All')}
+                onClick={() => setActiveTab('All')}
               >
-                Show All Applications
+                Show all
               </button>
             ) : state.jobMatches.length === 0 ? (
-              <button type="button" className="btn-secondary" onClick={loadDemoData}>
-                Load Demo Data
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={loadDemoData}
+              >
+                Load sample data
               </button>
             ) : null}
           </div>
-        </section>
+        </div>
       ) : (
-        <section className="app-card-list" aria-label="Tracked applications">
-          {filteredApplications.map((app) => {
-            const linkedJob = app.jobId ? jobById.get(app.jobId) : undefined;
-            const stagePoints = STAGE_PROGRESS_POINTS[app.stage];
-            const analyzePath = app.jobId
-              ? `/analyze?jobId=${encodeURIComponent(app.jobId)}`
-              : '/analyze';
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Company</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th>Resume Version</th>
+                <th>Last Updated</th>
+                <th style={{ textAlign: 'right' }}>Next Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((app) => {
+                const isNoteOpen = expandedNoteId === app.id;
+                const analyzePath = app.jobId
+                  ? `/analyze?jobId=${encodeURIComponent(app.jobId)}`
+                  : '/analyze';
 
-            return (
-              <article key={app.id} className="app-card">
-                <div className="app-card__top">
-                  <div className="job-card__heading">
-                    <h2 className="job-card__title">{app.role}</h2>
-                    <p className="job-card__meta">
-                      {app.company}
-                      {linkedJob ? ` · ${linkedJob.location}` : ''}
-                      {` · Updated ${formatTimestamp(app.updatedAt)}`}
-                    </p>
-                  </div>
-                  <div className="job-card__badges">
-                    {linkedJob ? (
-                      <span className="tag">{linkedJob.matchScore}% match</span>
+                return (
+                  <Fragment key={app.id}>
+                    <tr>
+                      <td>
+                        <div className="cell-primary">{app.company}</div>
+                      </td>
+                      <td>
+                        <div className="text-secondary">{app.role}</div>
+                        {app.notes.trim() && !isNoteOpen ? (
+                          <div
+                            className="cell-sub"
+                            style={{
+                              maxWidth: '240px',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            }}
+                          >
+                            {app.notes}
+                          </div>
+                        ) : null}
+                      </td>
+                      <td>
+                        <select
+                          aria-label={`Status for ${app.role} at ${app.company}`}
+                          className={statusSelectClass(app.stage)}
+                          value={app.stage}
+                          onChange={(event) =>
+                            updateApplicationStage(
+                              app.id,
+                              event.target.value as ApplicationStage,
+                            )
+                          }
+                        >
+                          {APPLICATION_STAGE_ORDER.map((stage) => (
+                            <option key={stage} value={stage}>
+                              {stage}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="text-secondary tabular">{resumeLabel}</td>
+                      <td className="text-muted tabular">
+                        {formatDate(app.updatedAt)}
+                      </td>
+                      <td>
+                        <div className="cell-actions">
+                          <Link
+                            to={analyzePath}
+                            state={app.jobId ? { jobId: app.jobId } : undefined}
+                            className="link-blue"
+                          >
+                            Analyze JD
+                          </Link>
+                          <button
+                            type="button"
+                            className="btn-ghost"
+                            onClick={() =>
+                              setExpandedNoteId(isNoteOpen ? null : app.id)
+                            }
+                            aria-expanded={isNoteOpen}
+                            title="Edit notes"
+                          >
+                            <MessageSquare
+                              size={13}
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                            {isNoteOpen ? 'Close' : 'Notes'}
+                          </button>
+                          <button
+                            type="button"
+                            className="notif-dismiss"
+                            onClick={() => removeApplication(app.id)}
+                            aria-label={`Remove ${app.role} at ${app.company}`}
+                          >
+                            <Trash2 size={13} strokeWidth={1.75} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                    {isNoteOpen ? (
+                      <tr className="note-drawer-row">
+                        <td colSpan={6}>
+                          <label className="field">
+                            <span className="field__label">
+                              Notes for {app.role} at {app.company}
+                            </span>
+                            <textarea
+                              className="textarea"
+                              rows={2}
+                              value={app.notes}
+                              onChange={(event) =>
+                                updateApplicationNotes(app.id, event.target.value)
+                              }
+                              placeholder="Interview date, recruiter contact, or follow-up reminder…"
+                            />
+                          </label>
+                        </td>
+                      </tr>
                     ) : null}
-                    <span
-                      className={
-                        isHighlightedStage(app.stage) ? 'tag tag--accent' : 'tag'
-                      }
-                    >
-                      {app.stage} · {stagePoints} pts
-                    </span>
-                  </div>
-                </div>
-
-                <label className="field">
-                  <span className="field__label">Notes (auto-saved)</span>
-                  <textarea
-                    className="field__textarea"
-                    rows={2}
-                    value={app.notes}
-                    onChange={(event) =>
-                      updateApplicationNotes(app.id, event.target.value)
-                    }
-                    placeholder="Interview date, recruiter contact, prep reminder..."
-                  />
-                </label>
-
-                <div className="app-card__footer">
-                  <div className="stage-select-wrap">
-                    <label
-                      htmlFor={`stage-${app.id}`}
-                      className="field__label"
-                      style={{ margin: 0 }}
-                    >
-                      Stage
-                    </label>
-                    <select
-                      id={`stage-${app.id}`}
-                      className="stage-select"
-                      value={app.stage}
-                      onChange={(event) =>
-                        updateApplicationStage(
-                          app.id,
-                          event.target.value as ApplicationStage,
-                        )
-                      }
-                    >
-                      {APPLICATION_STAGE_ORDER.map((stage) => (
-                        <option key={stage} value={stage}>
-                          {stage} ({STAGE_PROGRESS_POINTS[stage]} pts)
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="job-card__actions">
-                    <Link
-                      to={analyzePath}
-                      state={app.jobId ? { jobId: app.jobId } : undefined}
-                      className="btn-secondary"
-                    >
-                      Analyze JD
-                      <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
-                    </Link>
-                    <button
-                      type="button"
-                      className="btn-remove"
-                      onClick={() => removeApplication(app.id)}
-                      aria-label={`Remove ${app.role} at ${app.company}`}
-                    >
-                      <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
-                      Remove
-                    </button>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-        </section>
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
-
-      <nav className="pager" aria-label="Adjacent modules">
-        <Link to="/resume" className="pager__link">
-          <span className="pager__dir">
-            <ArrowLeft size={12} strokeWidth={1.75} aria-hidden="true" />
-            Previous
-          </span>
-          <span className="pager__title">03 · Resume Builder + ATS Scoring</span>
-        </Link>
-        <Link to="/dashboard" className="pager__link pager__link--next">
-          <span className="pager__dir">
-            Next
-            <ArrowRight size={12} strokeWidth={1.75} aria-hidden="true" />
-          </span>
-          <span className="pager__title">05 · Central Readiness Score</span>
-        </Link>
-      </nav>
     </div>
   );
 }

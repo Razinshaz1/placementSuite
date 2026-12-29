@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { Check, Save } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { TagInput } from '../components/TagInput';
-import { getRouteByPath } from '../data/routes';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { usePlacementSuite } from '../store/usePlacementSuite';
 import type { ExperienceLevel, Preferences, WorkMode } from '../types/suite';
@@ -19,21 +18,28 @@ const WORK_MODE_OPTIONS: Array<Exclude<WorkMode, 'Any'>> = [
   'Onsite',
 ];
 
-const DESIGN_TOKENS = [
-  { name: 'Canvas', hex: '#F8FAFC' },
-  { name: 'Surface', hex: '#FFFFFF' },
-  { name: 'Deep Slate', hex: '#0F172A' },
-  { name: 'Cobalt Blue', hex: '#2563EB' },
-  { name: 'Emerald', hex: '#059669' },
-  { name: 'Border', hex: '#E2E8F0' },
-];
+function formatTimestamp(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
 
 interface PreferencesFormProps {
   initialPreferences: Preferences;
   onSave: (patch: Partial<Preferences>) => Promise<boolean>;
+  onStatusChange: (msg: string | null, saving: boolean) => void;
 }
 
-function PreferencesForm({ initialPreferences, onSave }: PreferencesFormProps) {
+function PreferencesForm({
+  initialPreferences,
+  onSave,
+  onStatusChange,
+}: PreferencesFormProps) {
   const [targetRoles, setTargetRoles] = useState<string[]>(
     initialPreferences.targetRoles,
   );
@@ -46,13 +52,10 @@ function PreferencesForm({ initialPreferences, onSave }: PreferencesFormProps) {
   const [workMode, setWorkMode] = useState<WorkMode>(
     initialPreferences.workMode,
   );
-  const [saving, setSaving] = useState(false);
-  const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    setSaving(true);
-    setSavedNotice(null);
+    onStatusChange(null, true);
 
     const syncedToCloud = await onSave({
       targetRoles,
@@ -61,49 +64,72 @@ function PreferencesForm({ initialPreferences, onSave }: PreferencesFormProps) {
       workMode,
     });
 
-    setSaving(false);
-    setSavedNotice(
-      syncedToCloud
-        ? 'Saved & synced to Supabase!'
-        : isSupabaseConfigured
-          ? 'Saved locally (cloud sync retry pending).'
-          : 'Saved!',
+    onStatusChange(
+      syncedToCloud ? 'Saved and synced' : 'Saved',
+      false,
     );
 
     window.setTimeout(() => {
-      setSavedNotice(null);
-    }, 3500);
+      onStatusChange(null, false);
+    }, 3000);
   };
 
   return (
-    <form className="suite-form" onSubmit={handleSubmit}>
-      <TagInput
-        id="pref-target-roles"
-        label="Target Roles"
-        tags={targetRoles}
-        placeholder="Frontend Developer, Full Stack Developer"
-        onChange={setTargetRoles}
-        showAddButton
-      />
+    <form id="settings-form" onSubmit={handleSubmit}>
+      <div className="settings-row">
+        <div className="settings-row__label">
+          <span className="settings-row__title">Target roles</span>
+          <span className="settings-row__desc">
+            Used to rank job matches and tailor your daily digest.
+          </span>
+        </div>
+        <div className="settings-row__control">
+          <TagInput
+            id="pref-target-roles"
+            label="Roles"
+            tags={targetRoles}
+            placeholder="Frontend Developer, Full Stack Developer"
+            onChange={setTargetRoles}
+            showAddButton
+          />
+        </div>
+      </div>
 
-      <TagInput
-        id="pref-locations"
-        label="Preferred Locations"
-        tags={preferredLocations}
-        placeholder="Remote, Bengaluru, Hyderabad"
-        onChange={setPreferredLocations}
-        showAddButton
-      />
+      <div className="settings-row">
+        <div className="settings-row__label">
+          <span className="settings-row__title">Preferred locations</span>
+          <span className="settings-row__desc">
+            Cities or remote preferences factored into match scoring.
+          </span>
+        </div>
+        <div className="settings-row__control">
+          <TagInput
+            id="pref-locations"
+            label="Locations"
+            tags={preferredLocations}
+            placeholder="Remote, Bengaluru, Hyderabad"
+            onChange={setPreferredLocations}
+            showAddButton
+          />
+        </div>
+      </div>
 
-      <div className="grid-2">
-        <label className="field">
-          <span className="field__label">Experience Level</span>
+      <div className="settings-row">
+        <div className="settings-row__label">
+          <span className="settings-row__title">Experience level</span>
+          <span className="settings-row__desc">
+            Your target seniority band for incoming roles.
+          </span>
+        </div>
+        <div className="settings-row__control">
           <select
-            className="stage-select"
+            className="select"
+            style={{ maxWidth: '240px' }}
             value={experienceLevel}
             onChange={(event) =>
               setExperienceLevel(event.target.value as ExperienceLevel)
             }
+            aria-label="Experience level"
           >
             {EXPERIENCE_OPTIONS.map((option) => (
               <option key={option} value={option}>
@@ -111,10 +137,17 @@ function PreferencesForm({ initialPreferences, onSave }: PreferencesFormProps) {
               </option>
             ))}
           </select>
-        </label>
+        </div>
+      </div>
 
-        <div className="field">
-          <span className="field__label">Work Mode</span>
+      <div className="settings-row">
+        <div className="settings-row__label">
+          <span className="settings-row__title">Work mode</span>
+          <span className="settings-row__desc">
+            Choose your preferred workplace arrangement.
+          </span>
+        </div>
+        <div className="settings-row__control">
           <div className="mode-pills" role="group" aria-label="Preferred work mode">
             {WORK_MODE_OPTIONS.map((mode) => {
               const isActive = workMode === mode;
@@ -133,129 +166,160 @@ function PreferencesForm({ initialPreferences, onSave }: PreferencesFormProps) {
           </div>
         </div>
       </div>
-
-      <div className="settings-save-row">
-        <button type="submit" className="btn-primary" disabled={saving}>
-          <Save size={15} strokeWidth={1.85} aria-hidden="true" />
-          {saving ? 'Saving…' : 'Save Preferences'}
-        </button>
-
-        {savedNotice ? (
-          <span className="tag tag--success" role="status">
-            <Check size={13} strokeWidth={2.2} aria-hidden="true" />
-            {savedNotice}
-          </span>
-        ) : (
-          <span className="state-row__meta">
-            Saving recalculates job match scores &amp; Placement Score immediately.
-          </span>
-        )}
-      </div>
     </form>
   );
 }
 
 export function SettingsPage() {
-  const route = getRouteByPath('/settings');
   const {
     state,
-    storageKey,
     hydrationStatus,
     user,
+    openLoginModal,
+    signOut,
     savePreferencesNow,
     loadDemoData,
     resetSuiteData,
   } = usePlacementSuite();
 
+  const [saving, setSaving] = useState(false);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+
   const prefsKey = JSON.stringify(state.preferences);
 
   return (
-    <div className="page-stack">
-      <header className="page-header">
-        <p className="eyebrow">{route.eyebrow}</p>
-        <h1 className="page-title">{route.title}</h1>
-        <p className="page-lead">
-          Configure your placement targeting preferences once. Everything saves
-          to <span className="font-mono">{storageKey}</span> and syncs to
-          Supabase (<span className="font-mono">placement_state</span>) to drive
-          job matching, readiness scoring, and your daily email digest.
-        </p>
-        <div className="page-header__meta">
-          <span className="tag tag--accent">Unified State · {storageKey}</span>
-          <span className="tag">
-            {user
-              ? `Cloud Synced · ${user.email ?? 'Signed in'}`
-              : isSupabaseConfigured
-                ? 'Guest Mode · Local Cache'
-                : 'Local Cache Mode'}
-          </span>
-          <span className="tag">Hydration: {hydrationStatus}</span>
+    <div className="page">
+      <header className="page-head">
+        <div className="page-head__copy">
+          <h1 className="page-title">Settings</h1>
+          <p className="page-sub">
+            Manage your profile, job targeting preferences, and workspace data.
+          </p>
+        </div>
+        <div className="page-head__action">
+          <button
+            type="submit"
+            form="settings-form"
+            className="btn-primary"
+            disabled={saving}
+          >
+            {savedNotice ? (
+              <>
+                <Check size={14} strokeWidth={2} aria-hidden="true" />
+                {savedNotice}
+              </>
+            ) : saving ? (
+              'Saving…'
+            ) : (
+              'Save preferences'
+            )}
+          </button>
         </div>
       </header>
 
-      <section className="panel" aria-labelledby="preferences-form-heading">
-        <div className="panel__header">
-          <h2 id="preferences-form-heading" className="section-heading">
-            Job Targeting Preferences
-          </h2>
-          <span className="panel__label">Editable · Auto-Synced</span>
+      <div className="settings-list">
+        {/* Profile */}
+        <div className="settings-row">
+          <div className="settings-row__label">
+            <span className="settings-row__title">Profile</span>
+            <span className="settings-row__desc">
+              Account used for cloud sync across devices.
+            </span>
+          </div>
+          <div className="settings-row__control">
+            <div className="settings-inline-actions">
+              <span
+                className={
+                  user ? 'status-dot status-dot--ok' : 'status-dot'
+                }
+              >
+                {user
+                  ? user.email ?? 'Signed in'
+                  : 'Guest (local browser only)'}
+              </span>
+              {user ? (
+                <button
+                  type="button"
+                  className="btn-secondary btn-sm"
+                  onClick={() => void signOut()}
+                >
+                  Sign out
+                </button>
+              ) : isSupabaseConfigured ? (
+                <button
+                  type="button"
+                  className="btn-secondary btn-sm"
+                  onClick={openLoginModal}
+                >
+                  Sign in
+                </button>
+              ) : null}
+            </div>
+          </div>
         </div>
 
+        {/* Editable Targeting Preferences */}
         <PreferencesForm
           key={prefsKey}
           initialPreferences={state.preferences}
           onSave={savePreferencesNow}
+          onStatusChange={(msg, isSaving) => {
+            setSavedNotice(msg);
+            setSaving(isSaving);
+          }}
         />
-      </section>
 
-      <section className="panel">
-        <div className="panel__header">
-          <h2 className="section-heading">Suite Data Controls</h2>
-          <span className="panel__label">Single Store Actions</span>
-        </div>
-        <p className="prose" style={{ margin: '0 0 16px 0' }}>
-          Load realistic demo data to verify cross-module links across Jobs,
-          Analyze, Resume, Applications, and Placement Score — or reset the
-          entire unified state back to clean defaults.
-        </p>
-        <div className="cta-row" style={{ marginTop: 0 }}>
-          <button type="button" className="btn-primary" onClick={loadDemoData}>
-            Load Demo Data
-          </button>
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={resetSuiteData}
-          >
-            Reset Suite Data
-          </button>
-        </div>
-      </section>
-
-      <section className="panel">
-        <div className="panel__header">
-          <h2 className="section-heading">Design System Baseline</h2>
-          <span className="panel__label">Modern SaaS Palette</span>
-        </div>
-        <p className="prose" style={{ margin: '0 0 16px 0' }}>
-          Bright, high-contrast workspace built on light slate (#F8FAFC), crisp
-          white cards (#FFFFFF), Deep Slate ink (#0F172A), Cobalt Blue accents
-          (#2563EB), and Emerald success highlights (#059669).
-        </p>
-        <div className="swatch-row">
-          {DESIGN_TOKENS.map((token) => (
-            <div key={token.name} className="swatch">
-              <span
-                className="swatch__chip"
-                style={{ backgroundColor: token.hex }}
-                aria-hidden="true"
-              />
-              <span>{token.name}</span>
-              <span className="text-ink-strong">{token.hex}</span>
+        {/* Demo Data */}
+        <div className="settings-row">
+          <div className="settings-row__label">
+            <span className="settings-row__title">Demo data</span>
+            <span className="settings-row__desc">
+              Load sample jobs, resume, and applications, or reset everything.
+            </span>
+          </div>
+          <div className="settings-row__control">
+            <div className="settings-inline-actions">
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={loadDemoData}
+              >
+                Load demo data
+              </button>
+              <button
+                type="button"
+                className="btn-danger-ghost"
+                onClick={resetSuiteData}
+              >
+                Reset data
+              </button>
             </div>
-          ))}
+          </div>
         </div>
-      </section>
+
+        {/* Persistence Status */}
+        <div className="settings-row">
+          <div className="settings-row__label">
+            <span className="settings-row__title">Persistence status</span>
+            <span className="settings-row__desc">
+              Automatic local caching and optional cloud synchronization.
+            </span>
+          </div>
+          <div className="settings-row__control">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13.5px', color: '#475569' }}>
+              <span>
+                Mode: <strong className="text-strong">{user ? 'Cloud sync + local cache' : 'Local browser storage'}</strong>
+              </span>
+              <span>
+                Status: <strong className="text-strong" style={{ textTransform: 'capitalize' }}>{hydrationStatus}</strong>
+              </span>
+              <span className="tabular">
+                Last updated: {formatTimestamp(state.lastActivity)}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

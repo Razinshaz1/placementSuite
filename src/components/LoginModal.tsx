@@ -58,19 +58,13 @@ export function LoginModal() {
         if (isGuest) closeLoginModal();
       }}
     >
-      <div
-        className="auth-card"
-        onClick={(event) => event.stopPropagation()}
-      >
+      <div className="auth-card" onClick={(event) => event.stopPropagation()}>
         <div className="auth-card__top">
           <div className="brand">
             <span className="brand__mark" aria-hidden="true">
               PS
             </span>
-            <span className="brand__text">
-              <span className="brand__name">The Placement Suite</span>
-              <span className="brand__sub">Cloud Sync · Magic Link</span>
-            </span>
+            <span className="brand__name">The Placement Suite</span>
           </div>
           {isGuest ? (
             <button
@@ -79,41 +73,41 @@ export function LoginModal() {
               onClick={closeLoginModal}
               aria-label="Close sign in dialog"
             >
-              <X size={18} strokeWidth={1.75} />
+              <X size={16} strokeWidth={1.75} />
             </button>
           ) : null}
         </div>
 
-        <h2 id="auth-modal-title" className="auth-card__title">
-          Sign in to sync your placement data
-        </h2>
-        <p className="auth-card__desc">
-          Enter your email to receive a passwordless magic link. Your resume,
-          saved jobs, analyses, and application pipeline stay scoped securely to
-          your account.
-        </p>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <h2 id="auth-modal-title" className="auth-card__title">
+            Sign in to your workspace
+          </h2>
+          <p className="auth-card__desc">
+            We&apos;ll email you a magic link to sync your resume, jobs, and
+            applications across devices.
+          </p>
+        </div>
 
         {!isSupabaseConfigured ? (
-          <div className="inline-notice" style={{ marginBottom: 0 }}>
-            Supabase environment variables are not set on this build. Continue as
-            Guest to use local storage cache.
+          <div className="notice">
+            Cloud sign-in is not configured in this environment. Continue as
+            Guest to work locally.
           </div>
         ) : sentTo ? (
           <div className="auth-success" role="status">
-            <Check size={18} strokeWidth={2.2} aria-hidden="true" />
+            <Check size={16} strokeWidth={2} aria-hidden="true" />
             <div>
-              <strong>Magic link sent!</strong> Check{' '}
-              <span className="font-mono">{sentTo}</span> and click the link to
-              sign in.
+              Magic link sent to <strong>{sentTo}</strong>. Check your inbox to
+              continue.
             </div>
           </div>
         ) : (
-          <form className="suite-form" onSubmit={handleSubmit}>
+          <form className="form-stack" onSubmit={handleSubmit}>
             <label className="field">
-              <span className="field__label">Email Address</span>
+              <span className="field__label">Email</span>
               <input
                 type="email"
-                className="field__input"
+                className="input"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="you@example.com"
@@ -122,7 +116,11 @@ export function LoginModal() {
               />
             </label>
 
-            {errorMsg ? <p className="field-error" style={{ margin: 0 }}>{errorMsg}</p> : null}
+            {errorMsg ? (
+              <p className="field-error" style={{ margin: 0 }}>
+                {errorMsg}
+              </p>
+            ) : null}
 
             <button
               type="submit"
@@ -130,8 +128,8 @@ export function LoginModal() {
               disabled={submitting}
               style={{ width: '100%' }}
             >
-              <Mail size={15} strokeWidth={1.85} aria-hidden="true" />
-              {submitting ? 'Sending link…' : 'Send Magic Link'}
+              <Mail size={14} strokeWidth={1.75} aria-hidden="true" />
+              {submitting ? 'Sending…' : 'Send magic link'}
             </button>
           </form>
         )}
@@ -146,7 +144,7 @@ export function LoginModal() {
           style={{ width: '100%' }}
           onClick={continueAsGuest}
         >
-          Continue as Guest (Local Only)
+          Continue as Guest
         </button>
       </div>
     </div>

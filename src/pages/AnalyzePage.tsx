@@ -1,8 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Check, Plus } from 'lucide-react';
-import { PipelineStrip } from '../components/PipelineStrip';
-import { getRouteByPath } from '../data/routes';
+import { Plus } from 'lucide-react';
 import {
   buildDeterministicJdAnalysis,
   crossCheckSkillsWithResume,
@@ -61,16 +59,16 @@ function AnalyzerForm({
   };
 
   return (
-    <form className="suite-form" onSubmit={handleSubmit}>
-      <div className="grid-2">
+    <form className="form-stack" onSubmit={handleSubmit}>
+      <div className="field-grid-2">
         <label className="field">
-          <span className="field__label">Role Title</span>
+          <span className="field__label">Role</span>
           <input
             type="text"
-            className="field__input"
+            className="input"
             value={role}
             onChange={(e) => setRole(e.target.value)}
-            placeholder="e.g. Associate Full-Stack Engineer"
+            placeholder="Associate Full-Stack Engineer"
             required
           />
         </label>
@@ -78,33 +76,32 @@ function AnalyzerForm({
           <span className="field__label">Company</span>
           <input
             type="text"
-            className="field__input"
+            className="input"
             value={company}
             onChange={(e) => setCompany(e.target.value)}
-            placeholder="e.g. KitePay Systems"
+            placeholder="Acme Corp"
             required
           />
         </label>
       </div>
       <label className="field">
-        <span className="field__label">Full Job Description *</span>
+        <span className="field__label">Job description</span>
         <textarea
-          className="field__textarea"
-          rows={5}
+          className="textarea"
+          rows={10}
           value={jdText}
           onChange={(e) => setJdText(e.target.value)}
-          placeholder="Paste the job description text here to extract required skills by category and cross-check against your resume."
+          placeholder="Paste a job description to extract key skills, compare against your resume, and map interview rounds."
           required
         />
       </label>
-      <div className="cta-row" style={{ marginTop: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
         <button type="submit" className="btn-primary">
           Analyze JD
-          <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
         </button>
         {initialJob ? (
           <Link to="/analyze" className="btn-ghost">
-            Clear Pre-Selected Job
+            Clear selection
           </Link>
         ) : null}
       </div>
@@ -124,7 +121,6 @@ export function AnalyzePage() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const route = getRouteByPath('/analyze');
 
   const routeState = location.state as { jobId?: string } | null;
   const selectedJobId = searchParams.get('jobId') ?? routeState?.jobId ?? null;
@@ -196,381 +192,305 @@ export function AnalyzePage() {
   const formKey = `${selectedJob?.id ?? 'none'}-${selectedAnalysis?.id ?? 'new'}`;
 
   return (
-    <div className="page-stack">
-      <header className="page-header">
-        <p className="eyebrow">{route.eyebrow}</p>
-        <h1 className="page-title">{route.title}</h1>
-        <p className="page-lead">{route.summary}</p>
-        <div className="page-header__meta">
-          <span className="tag tag--accent">Step 4 · Deterministic Analyzer</span>
-          <span className="tag">Resume ATS: {state.resumeData.atsScore}/100</span>
-          <span className="tag">Placement Score: {state.readinessScore.total}/100</span>
-          <span className="tag">{state.jdAnalyses.length} saved analyses</span>
+    <div className="page">
+      <header className="page-head">
+        <div className="page-head__copy">
+          <h1 className="page-title">JD Analyzer</h1>
+          <p className="page-sub">
+            Extract required skills, identify gaps against your resume, and map interview rounds.
+          </p>
         </div>
       </header>
 
-      <PipelineStrip activePath={route.path} />
+      <div className="analyze-split">
+        {/* Left: Input / Selection */}
+        <div className="analyze-pane">
+          {state.jobMatches.length > 0 ? (
+            <label className="field">
+              <span className="field__label">Load from Job Intelligence</span>
+              <select
+                className="select"
+                value={selectedJobId ?? ''}
+                onChange={(event) => {
+                  const id = event.target.value;
+                  if (id) {
+                    navigate(`/analyze?jobId=${encodeURIComponent(id)}`, {
+                      state: { jobId: id },
+                    });
+                  } else {
+                    navigate('/analyze');
+                  }
+                }}
+              >
+                <option value="">Select a saved job…</option>
+                {state.jobMatches.map((job) => (
+                  <option key={job.id} value={job.id}>
+                    {job.title} — {job.company} ({job.matchScore}%)
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
 
-      {/* 1) Analyzer Form with auto-load from /jobs handoff */}
-      <section className="panel" aria-labelledby="analyzer-form-heading">
-        <div className="panel__header">
-          <div>
-            <h2 id="analyzer-form-heading" className="section-heading">
-              {selectedJob
-                ? `Analyzing: ${selectedJob.title}`
-                : 'Analyze Job Description'}
-            </h2>
-            {selectedJob ? (
-              <p className="state-row__meta" style={{ margin: '4px 0 0 0' }}>
-                Pre-loaded from Job Intelligence · {selectedJob.company} ·{' '}
-                {selectedJob.location} ({selectedJob.matchScore}% match)
-              </p>
-            ) : null}
-          </div>
-          <span className="panel__label">
-            {selectedJob ? 'Job Pre-Selected' : 'Manual or Select Job'}
-          </span>
+          <AnalyzerForm
+            key={formKey}
+            initialJob={selectedJob}
+            initialAnalysis={selectedAnalysis}
+            onAnalyze={handleAnalyze}
+          />
+
+          {state.jdAnalyses.length > 0 ? (
+            <div className="section" style={{ paddingTop: '12px', borderTop: '1px solid #E2E8F0' }}>
+              <h2 className="section-title">Recent analyses</h2>
+              <div className="ledger" style={{ borderTop: 'none' }}>
+                {state.jdAnalyses.map((item) => {
+                  const isCurrent = activeAnalysis?.id === item.id;
+                  return (
+                    <Link
+                      key={item.id}
+                      to={`/analyze?jobId=${encodeURIComponent(item.jobId)}`}
+                      state={{ jobId: item.jobId }}
+                      className="ledger-row"
+                      style={{ padding: '12px 4px' }}
+                    >
+                      <div className="ledger-row__main">
+                        <span
+                          className="ledger-row__title"
+                          style={isCurrent ? { color: '#2563EB' } : undefined}
+                        >
+                          {item.role}
+                        </span>
+                        <span className="ledger-row__desc">{item.company}</span>
+                      </div>
+                      <span className="ledger-row__metric">
+                        {item.finalScore}/100
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
         </div>
 
-        {state.jobMatches.length > 0 ? (
-          <div className="quick-pick">
-            <span className="flow-row__key">Quick Load Job</span>
-            <div className="skill-chips">
-              {state.jobMatches.map((job) => (
-                <Link
-                  key={job.id}
-                  to={`/analyze?jobId=${encodeURIComponent(job.id)}`}
-                  state={{ jobId: job.id }}
-                  className={
-                    selectedJobId === job.id ? 'tag tag--accent' : 'tag'
-                  }
-                >
-                  {job.company} · {job.title}
-                </Link>
-              ))}
+        {/* Right: Structured Results separated by headings & hairlines */}
+        <div className="analyze-pane">
+          {!activeAnalysis || !alignment ? (
+            <div className="empty-state">
+              <p className="empty-state__title">No analysis yet</p>
+              <p className="empty-state__desc">
+                Select a job or paste a description on the left, then click Analyze JD.
+              </p>
+              {state.jobMatches.length === 0 ? (
+                <div className="empty-state__actions">
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={loadDemoData}
+                  >
+                    Load sample data
+                  </button>
+                </div>
+              ) : null}
             </div>
-          </div>
-        ) : null}
-
-        <AnalyzerForm
-          key={formKey}
-          initialJob={selectedJob}
-          initialAnalysis={selectedAnalysis}
-          onAnalyze={handleAnalyze}
-        />
-      </section>
-
-      {/* 2) Extracted Skills & 3) Resume Cross-Check + One-Click Suggestions */}
-      {activeAnalysis && alignment ? (
-        <>
-          <section className="panel" aria-labelledby="extracted-skills-heading">
-            <div className="panel__header">
-              <div>
-                <h2 id="extracted-skills-heading" className="section-heading">
-                  Extracted Skills by Category
-                </h2>
-                <p className="state-row__meta" style={{ margin: '4px 0 0 0' }}>
-                  {activeAnalysis.role} — {activeAnalysis.company} · Base{' '}
-                  {activeAnalysis.baseScore} → Final {activeAnalysis.finalScore}
-                </p>
-              </div>
-              <span className="tag tag--accent">
-                {alignment.matched.length}/{alignment.allSkills.length} Matched in Resume
-              </span>
-            </div>
-
-            {lastAddedSkill ? (
-              <div className="inline-notice" role="status">
-                Added <strong>{lastAddedSkill}</strong> to your resume. Resume ATS is now{' '}
-                <strong>{state.resumeData.atsScore}/100</strong> and Placement Score is{' '}
-                <strong>{state.readinessScore.total}/100</strong>.
-              </div>
-            ) : null}
-
-            <div className="category-grid">
-              {SKILL_CATEGORY_ORDER.map((category) => {
-                const skills = alignment.categorized[category];
-                if (skills.length === 0) return null;
-                return (
-                  <div key={category} className="category-box">
-                    <span className="flow-row__key">
-                      {SKILL_CATEGORY_LABELS[category]} ({skills.length})
+          ) : (
+            <>
+              <div className="analyze-result-block">
+                <div className="section-head">
+                  <div>
+                    <h2 className="section-title">
+                      {activeAnalysis.role} — {activeAnalysis.company}
+                    </h2>
+                    <span className="section-meta tabular">
+                      {alignment.matched.length} of {alignment.allSkills.length} skills matched · Score {activeAnalysis.finalScore}/100
                     </span>
-                    <div className="skill-chips">
-                      {skills.map((skill) => {
-                        const isMatched = alignment.matched.some(
-                          (m) => m.skill.toLowerCase() === skill.toLowerCase(),
-                        );
-                        return (
-                          <span
-                            key={skill}
-                            className={isMatched ? 'tag' : 'tag tag--accent'}
-                          >
-                            {skill}
-                          </span>
-                        );
-                      })}
-                    </div>
                   </div>
-                );
-              })}
-            </div>
-          </section>
-
-          <div className="grid-2">
-            {/* Matched in Resume */}
-            <section className="panel" aria-labelledby="matched-skills-heading">
-              <div className="panel__header">
-                <h2 id="matched-skills-heading" className="section-heading">
-                  Matched in Resume
-                </h2>
-                <span className="panel__label">
-                  {alignment.matched.length} aligned
-                </span>
+                </div>
+                {lastAddedSkill ? (
+                  <div className="notice notice--ok" role="status">
+                    Added <strong>{lastAddedSkill}</strong> to your resume. ATS is now{' '}
+                    {state.resumeData.atsScore}/100.
+                  </div>
+                ) : null}
               </div>
-              {alignment.matched.length === 0 ? (
-                <p className="empty-inline__text">
-                  No extracted JD skills matched your current resume yet. Use the
-                  one-click suggestions alongside to align key skills.
-                </p>
-              ) : (
+
+              {/* Key Skills */}
+              <div className="analyze-result-block">
+                <h3 className="section-title">Key skills</h3>
                 <div>
-                  {alignment.matched.map((item) => {
-                    const currentConfidence =
-                      activeAnalysis.skillConfidenceMap[item.skill] ?? 'know';
+                  {SKILL_CATEGORY_ORDER.map((category) => {
+                    const skills = alignment.categorized[category];
+                    if (skills.length === 0) return null;
                     return (
-                      <div key={item.skill} className="state-row">
-                        <div className="state-row__main">
-                          <span className="state-row__title">
-                            <Check
-                              size={13}
-                              strokeWidth={2}
-                              aria-hidden="true"
-                              style={{ marginRight: '6px', verticalAlign: '-2px' }}
-                            />
-                            {item.skill}
-                          </span>
-                          <span className="state-row__meta">
-                            {SKILL_CATEGORY_LABELS[item.category]}
-                          </span>
-                        </div>
-                        <div className="confidence-toggle">
-                          <button
-                            type="button"
-                            className={
-                              currentConfidence === 'know'
-                                ? 'toggle-pill toggle-pill--active'
-                                : 'toggle-pill'
-                            }
-                            onClick={() =>
-                              updateJdSkillConfidence(
-                                activeAnalysis.id,
-                                item.skill,
-                                'know',
-                              )
-                            }
-                          >
-                            Know
-                          </button>
-                          <button
-                            type="button"
-                            className={
-                              currentConfidence === 'practice'
-                                ? 'toggle-pill toggle-pill--active'
-                                : 'toggle-pill'
-                            }
-                            onClick={() =>
-                              updateJdSkillConfidence(
-                                activeAnalysis.id,
-                                item.skill,
-                                'practice',
-                              )
-                            }
-                          >
-                            Practice
-                          </button>
-                        </div>
+                      <div key={category} className="cat-line">
+                        <span className="cat-line__label">
+                          {SKILL_CATEGORY_LABELS[category]}
+                        </span>
+                        <span className="cat-line__vals">
+                          {skills.map((skill, idx) => {
+                            const matched = alignment.matched.some(
+                              (m) => m.skill.toLowerCase() === skill.toLowerCase(),
+                            );
+                            return (
+                              <span key={skill}>
+                                {idx > 0 ? ', ' : ''}
+                                <span className={matched ? undefined : 'cat-line__miss'}>
+                                  {skill}
+                                </span>
+                              </span>
+                            );
+                          })}
+                        </span>
                       </div>
                     );
                   })}
                 </div>
-              )}
-            </section>
-
-            {/* Missing Resume Alignment + One-Click Edit Suggestions */}
-            <section className="panel" aria-labelledby="missing-skills-heading">
-              <div className="panel__header">
-                <h2 id="missing-skills-heading" className="section-heading">
-                  Missing Resume Alignment
-                </h2>
-                <span className="tag tag--accent">
-                  {alignment.missing.length} missing
-                </span>
               </div>
-              {alignment.missing.length === 0 ? (
-                <p className="empty-inline__text">
-                  Every extracted skill for this role is already present in your resume.
-                  Review your confidence ratings or check your Readiness Dashboard.
-                </p>
-              ) : (
-                <div>
-                  {alignment.missing.map((item) => (
-                    <div key={item.skill} className="missing-skill-row">
-                      <div className="missing-skill-row__top">
-                        <div className="state-row__main">
-                          <span className="state-row__title">{item.skill}</span>
-                          <span className="state-row__meta">
-                            {SKILL_CATEGORY_LABELS[item.category]} · Target:{' '}
-                            {item.targetBucket}
-                          </span>
+
+              {/* Skill Gaps */}
+              <div className="analyze-result-block">
+                <div className="section-head">
+                  <h3 className="section-title">Skill gaps</h3>
+                  <span className="section-meta tabular">
+                    {alignment.missing.length} missing
+                  </span>
+                </div>
+                {alignment.missing.length === 0 ? (
+                  <p className="section-meta" style={{ margin: 0 }}>
+                    Every extracted skill is already listed on your resume.
+                  </p>
+                ) : (
+                  <div>
+                    {alignment.missing.map((item) => (
+                      <div key={item.skill} className="align-row">
+                        <div className="align-row__main">
+                          <span className="align-row__skill">{item.skill}</span>
+                          <span className="align-row__hint">{item.suggestion}</span>
                         </div>
                         <button
                           type="button"
-                          className="btn-compact"
+                          className="btn-secondary btn-sm"
                           onClick={() =>
                             handleAddMissingSkill(item.skill, item.targetBucket)
                           }
                         >
                           <Plus size={12} strokeWidth={2} aria-hidden="true" />
-                          Add to Resume
+                          Add
                         </button>
                       </div>
-                      <p className="missing-skill-row__suggestion">
-                        {item.suggestion}
-                      </p>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Matched Skills & Confidence */}
+              {alignment.matched.length > 0 ? (
+                <div className="analyze-result-block">
+                  <div className="section-head">
+                    <h3 className="section-title">Matched in resume</h3>
+                    <span className="section-meta tabular">
+                      {alignment.matched.length} aligned
+                    </span>
+                  </div>
+                  <div>
+                    {alignment.matched.map((item) => {
+                      const conf =
+                        activeAnalysis.skillConfidenceMap[item.skill] ?? 'know';
+                      return (
+                        <div key={item.skill} className="align-row">
+                          <div className="align-row__main">
+                            <span className="align-row__skill">{item.skill}</span>
+                            <span className="align-row__hint">
+                              {SKILL_CATEGORY_LABELS[item.category]}
+                            </span>
+                          </div>
+                          <div className="toggle-pair">
+                            <button
+                              type="button"
+                              className={conf === 'know' ? 'is-active' : undefined}
+                              onClick={() =>
+                                updateJdSkillConfidence(
+                                  activeAnalysis.id,
+                                  item.skill,
+                                  'know',
+                                )
+                              }
+                            >
+                              Know
+                            </button>
+                            <button
+                              type="button"
+                              className={conf === 'practice' ? 'is-active' : undefined}
+                              onClick={() =>
+                                updateJdSkillConfidence(
+                                  activeAnalysis.id,
+                                  item.skill,
+                                  'practice',
+                                )
+                              }
+                            >
+                              Practice
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+
+              {/* Interview Rounds */}
+              <div className="analyze-result-block">
+                <h3 className="section-title">Interview rounds</h3>
+                <div>
+                  {activeAnalysis.roundMapping.map((round) => (
+                    <div key={round.round} className="align-row">
+                      <div className="align-row__main">
+                        <span className="align-row__skill">{round.round}</span>
+                        <span className="align-row__hint">{round.focus}</span>
+                      </div>
+                      <span className="section-meta tabular">{round.duration}</span>
                     </div>
                   ))}
                 </div>
-              )}
-            </section>
-          </div>
+              </div>
 
-          <div className="grid-2">
-            <section className="panel" aria-labelledby="round-mapping-heading">
-              <div className="panel__header">
-                <h2 id="round-mapping-heading" className="section-heading">
-                  Mapped Interview Rounds
-                </h2>
-                <span className="panel__label">
-                  {activeAnalysis.roundMapping.length} stages
-                </span>
-              </div>
-              <div>
-                {activeAnalysis.roundMapping.map((round) => (
-                  <div key={round.round} className="state-row">
-                    <div className="state-row__main">
-                      <span className="state-row__title">{round.round}</span>
-                      <span className="state-row__meta">{round.focus}</span>
-                    </div>
-                    <span className="tag">{round.duration}</span>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            <section className="panel" aria-labelledby="prep-checklist-heading">
-              <div className="panel__header">
-                <h2 id="prep-checklist-heading" className="section-heading">
-                  Practice Checklist
-                </h2>
-                <span className="panel__label">
-                  {activeAnalysis.checklist.filter((c) => c.done).length}/
-                  {activeAnalysis.checklist.length} done
-                </span>
-              </div>
-              <div>
-                {activeAnalysis.checklist.map((item) => (
-                  <label key={item.id} className="checklist-row">
-                    <input
-                      type="checkbox"
-                      checked={item.done}
-                      onChange={() =>
-                        toggleJdChecklistItem(activeAnalysis.id, item.id)
-                      }
-                      className="checklist-row__box"
-                    />
-                    <span
-                      className={
-                        item.done
-                          ? 'checklist-row__text checklist-row__text--done'
-                          : 'checklist-row__text'
-                      }
-                    >
-                      {item.task}
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </section>
-          </div>
-        </>
-      ) : (
-        <section className="placeholder-frame">
-          <p className="eyebrow eyebrow--muted">Ready to Analyze</p>
-          <h2 className="placeholder-frame__title">No JD analysis saved yet</h2>
-          <p className="placeholder-frame__text">
-            Paste a job description above, or load demo data to inspect deterministic
-            skill extraction, resume alignment, and one-click resume updates.
-          </p>
-          <div className="cta-row">
-            <button type="button" className="btn-secondary" onClick={loadDemoData}>
-              Load Demo Data
-            </button>
-          </div>
-        </section>
-      )}
-
-      {state.jdAnalyses.length > 0 ? (
-        <section className="panel" aria-label="Saved JD analyses">
-          <div className="panel__header">
-            <h2 className="section-heading">Saved JD Analyses</h2>
-            <span className="panel__label">{state.jdAnalyses.length} records</span>
-          </div>
-          <div>
-            {state.jdAnalyses.map((item) => (
-              <div key={item.id} className="state-row">
-                <div className="state-row__main">
-                  <span className="state-row__title">
-                    {item.role} — {item.company}
-                  </span>
-                  <span className="state-row__meta">
-                    Base {item.baseScore} · Final {item.finalScore} ·{' '}
-                    {item.roundMapping.length} rounds
+              {/* Practice Checklist */}
+              <div className="analyze-result-block">
+                <div className="section-head">
+                  <h3 className="section-title">Prep checklist</h3>
+                  <span className="section-meta tabular">
+                    {activeAnalysis.checklist.filter((c) => c.done).length}/
+                    {activeAnalysis.checklist.length} done
                   </span>
                 </div>
-                <Link
-                  to={`/analyze?jobId=${encodeURIComponent(item.jobId)}`}
-                  state={{ jobId: item.jobId }}
-                  className={
-                    activeAnalysis?.id === item.id
-                      ? 'tag tag--accent'
-                      : 'btn-compact'
-                  }
-                >
-                  {activeAnalysis?.id === item.id ? 'Viewing' : 'Open'}
-                </Link>
+                <div>
+                  {activeAnalysis.checklist.map((item) => (
+                    <label key={item.id} className="checklist-row">
+                      <input
+                        type="checkbox"
+                        checked={item.done}
+                        onChange={() =>
+                          toggleJdChecklistItem(activeAnalysis.id, item.id)
+                        }
+                      />
+                      <span
+                        className={
+                          item.done
+                            ? 'checklist-row__text checklist-row__text--done'
+                            : 'checklist-row__text'
+                        }
+                      >
+                        {item.task}
+                      </span>
+                    </label>
+                  ))}
+                </div>
               </div>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      <nav className="pager" aria-label="Adjacent modules">
-        <Link to="/jobs" className="pager__link">
-          <span className="pager__dir">
-            <ArrowLeft size={12} strokeWidth={1.75} aria-hidden="true" />
-            Previous
-          </span>
-          <span className="pager__title">01 · Job Intelligence Engine</span>
-        </Link>
-        <Link to="/resume" className="pager__link pager__link--next">
-          <span className="pager__dir">
-            Next
-            <ArrowRight size={12} strokeWidth={1.75} aria-hidden="true" />
-          </span>
-          <span className="pager__title">03 · Resume Builder + ATS Scoring</span>
-        </Link>
-      </nav>
+            </>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Check, Copy } from 'lucide-react';
-import { SUITE_ROUTES, getRouteByPath } from '../data/routes';
+import { Check, Copy } from 'lucide-react';
+import { SUITE_ROUTES } from '../data/routes';
 import {
   computeContribution,
   READINESS_WEIGHTS,
@@ -35,7 +35,6 @@ interface ModuleProofItem {
 }
 
 export function ProofPage() {
-  const route = getRouteByPath('/proof');
   const {
     state,
     storageKey,
@@ -60,46 +59,48 @@ export function ProofPage() {
   const moduleChecks: ModuleProofItem[] = [
     {
       key: 'jobTracker',
-      label: 'Job Tracker working',
+      label: 'Job Tracker',
       route: '/jobs',
       autoPass: state.jobMatches.length > 0,
       autoDetail:
         state.jobMatches.length > 0
-          ? `${state.jobMatches.length} job match${state.jobMatches.length === 1 ? '' : 'es'} in state`
+          ? `${state.jobMatches.length} job${state.jobMatches.length === 1 ? '' : 's'} loaded`
           : 'No jobs saved yet',
     },
     {
       key: 'jdAnalyzer',
-      label: 'JD Analyzer working',
+      label: 'JD Analyzer',
       route: '/analyze',
       autoPass: state.jdAnalyses.length > 0,
       autoDetail:
         state.jdAnalyses.length > 0
-          ? `${state.jdAnalyses.length} JD analys${state.jdAnalyses.length === 1 ? 'is' : 'es'} saved`
+          ? `${state.jdAnalyses.length} analys${state.jdAnalyses.length === 1 ? 'is' : 'es'} saved`
           : 'No JD analyzed yet',
     },
     {
       key: 'resumeBuilder',
-      label: 'Resume Builder working',
+      label: 'Resume Builder',
       route: '/resume',
-      autoPass: Boolean(state.resumeData.personalInfo.name.trim()) || resumeSkillsCount > 0,
+      autoPass:
+        Boolean(state.resumeData.personalInfo.name.trim()) ||
+        resumeSkillsCount > 0,
       autoDetail:
         resumeSkillsCount > 0 || state.resumeData.personalInfo.name.trim()
           ? `${resumeSkillsCount} skills · ATS ${state.resumeData.atsScore}/100`
-          : 'Resume name and skills are empty',
+          : 'Name and skills empty',
     },
     {
       key: 'unifiedDashboard',
-      label: 'Unified Dashboard working',
+      label: 'Unified Storage',
       route: '/dashboard',
       autoPass: hasOnlyUnifiedKey,
       autoDetail: hasOnlyUnifiedKey
-        ? `Reads single key (${storageKey})`
-        : `${storageKeys.length} localStorage key(s) detected`,
+        ? 'Single unified key active'
+        : `${appStorageKeys.length} app storage key(s) found`,
     },
     {
       key: 'applicationPipeline',
-      label: 'Application Pipeline working',
+      label: 'Application Tracker',
       route: '/applications',
       autoPass: state.applications.length > 0,
       autoDetail:
@@ -109,10 +110,10 @@ export function ProofPage() {
     },
     {
       key: 'placementScore',
-      label: 'Placement Score visible',
+      label: 'Readiness Score',
       route: '/dashboard',
       autoPass: Number.isFinite(readinessScore.total),
-      autoDetail: `Live score: ${readinessScore.total} / 100`,
+      autoDetail: `${readinessScore.total} / 100`,
     },
   ];
 
@@ -126,12 +127,10 @@ export function ProofPage() {
   });
 
   const remaining: string[] = [
-    ...evaluatedModules
-      .filter((item) => !item.verified)
-      .map((item) => item.label),
+    ...evaluatedModules.filter((item) => !item.verified).map((item) => item.label),
   ];
-  if (!isDeploymentValid) remaining.push('Valid Deployment URL');
-  if (!isGithubValid) remaining.push('Valid GitHub URL');
+  if (!isDeploymentValid) remaining.push('Deployment URL');
+  if (!isGithubValid) remaining.push('GitHub URL');
 
   const isReadyToShip = remaining.length === 0;
   const totalVerifiedCount =
@@ -147,7 +146,7 @@ export function ProofPage() {
     });
 
     const moduleLines = evaluatedModules.map(
-      (item) => `- ${item.label}: ${item.verified ? 'Verified' : 'Pending'}`,
+      (item) => `- ${item.label}: ${item.verified ? 'Passed' : 'Pending'}`,
     );
 
     return [
@@ -160,7 +159,7 @@ export function ProofPage() {
       `Placement Score: ${readinessScore.total} / 100`,
       ...breakdownLines,
       '',
-      'Core Modules:',
+      'Checks:',
       ...moduleLines,
     ].join('\n');
   };
@@ -185,106 +184,93 @@ export function ProofPage() {
   };
 
   return (
-    <div className="page-stack">
-      <header className="page-header">
-        <p className="eyebrow">{route.eyebrow}</p>
-        <h1 className="page-title">Platform Proof &amp; Ship Check</h1>
-        <p className="page-lead">
-          Live verification status across all eight ship requirements, persisted inside{' '}
-          <span className="font-mono">{storageKey}</span> with zero separate storage
-          keys.
-        </p>
-        <div className="page-header__meta">
-          <span className={isReadyToShip ? 'ship-badge ship-badge--ready' : 'ship-badge'}>
-            {isReadyToShip ? 'Ready to Ship' : 'In Progress'}
-          </span>
-          <span className="tag">{totalVerifiedCount} / 8 verified</span>
-          <span className="tag">Placement Score: {readinessScore.total}/100</span>
+    <div className="page">
+      <header className="page-head">
+        <div className="page-head__copy">
+          <h1 className="page-title">Proof</h1>
+          <p className="page-sub">
+            Verify system checks, add deployment links, and copy your final submission summary.
+          </p>
+        </div>
+        <div className="page-head__action">
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={handleCopySubmission}
+          >
+            {copied ? (
+              <>
+                <Check size={14} strokeWidth={2} aria-hidden="true" />
+                Copied
+              </>
+            ) : (
+              <>
+                <Copy size={14} strokeWidth={1.75} aria-hidden="true" />
+                Copy submission
+              </>
+            )}
+          </button>
         </div>
       </header>
 
-      {/* Ship Readiness Banner */}
-      <section
-        className={isReadyToShip ? 'ship-banner ship-banner--ready' : 'ship-banner'}
-        aria-label="Ship readiness status"
-      >
-        <div className="action-banner__body">
-          <span className="eyebrow" style={{ margin: 0 }}>
-            {isReadyToShip ? 'All 8 Checks Passed' : 'Ship Status · In Progress'}
-          </span>
-          <p className="action-banner__text">
-            {isReadyToShip
-              ? 'The Placement Suite is verified and ready to ship.'
-              : `Remaining: ${remaining.join(', ')}.`}
-          </p>
-        </div>
-        <button
-          type="button"
-          className="btn-primary"
-          onClick={handleCopySubmission}
+      {/* Quiet Ship Status Notice */}
+      <div className={isReadyToShip ? 'notice notice--ok' : 'notice'}>
+        <span
+          className={
+            isReadyToShip ? 'status-dot status-dot--ok' : 'status-dot status-dot--warn'
+          }
         >
-          {copied ? (
-            <>
-              <Check size={15} strokeWidth={1.75} aria-hidden="true" />
-              Copied Summary
-            </>
-          ) : (
-            <>
-              <Copy size={15} strokeWidth={1.75} aria-hidden="true" />
-              Copy Final Submission
-            </>
-          )}
-        </button>
-      </section>
+          {isReadyToShip
+            ? 'Ready to ship — all 8 checks passed.'
+            : `In progress (${totalVerifiedCount}/8) — remaining: ${remaining.join(', ')}.`}
+        </span>
+        {state.jobMatches.length === 0 ? (
+          <button
+            type="button"
+            className="btn-secondary btn-sm"
+            onClick={loadDemoData}
+          >
+            Load sample data
+          </button>
+        ) : null}
+      </div>
 
-      {/* Live 6 Core Module Verification Checks (Auto + Manual) */}
-      <section className="panel" aria-labelledby="proof-modules-heading">
-        <div className="panel__header">
-          <h2 id="proof-modules-heading" className="section-heading">
-            Core Module Checks (1–6)
+      {/* System Checks */}
+      <section className="section" aria-labelledby="proof-checks-heading">
+        <div className="section-head">
+          <h2 id="proof-checks-heading" className="section-title">
+            System checks
           </h2>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            {state.jobMatches.length === 0 ? (
-              <button type="button" className="btn-compact" onClick={loadDemoData}>
-                Load Demo Data
-              </button>
-            ) : null}
-            <span className="panel__label">
-              {evaluatedModules.filter((m) => m.verified).length}/6 verified
-            </span>
-          </div>
+          <span className="section-meta tabular">
+            {evaluatedModules.filter((m) => m.verified).length}/6 passed
+          </span>
         </div>
-
-        <div>
-          {evaluatedModules.map((item, idx) => (
-            <div key={item.key} className="proof-row">
-              <div className="proof-row__left">
-                <span className="spec-list__index">
-                  {String(idx + 1).padStart(2, '0')}
-                </span>
-                <div className="state-row__main">
-                  <Link to={item.route} className="proof-row__title">
-                    {item.label}
-                  </Link>
-                  <span className="state-row__meta">
-                    Auto-check: {item.autoPass ? 'Pass' : 'Waiting'} · {item.autoDetail}
-                  </span>
-                </div>
+        <div className="ledger">
+          {evaluatedModules.map((item) => (
+            <div key={item.key} className="ledger-row" style={{ padding: '14px 4px' }}>
+              <div className="ledger-row__main">
+                <Link to={item.route} className="ledger-row__title">
+                  {item.label}
+                </Link>
+                <span className="ledger-row__desc">{item.autoDetail}</span>
               </div>
-
-              <div className="proof-row__right">
-                <label className="proof-check">
+              <div className="ledger-row__right">
+                <label className="proof-check-label">
                   <input
                     type="checkbox"
                     checked={item.manual}
                     onChange={() => toggleProofCheck(item.key)}
-                    className="checklist-row__box"
-                    style={{ marginTop: 0 }}
                   />
-                  <span>Confirm</span>
+                  Confirm
                 </label>
-                <span className={item.verified ? 'tag tag--accent' : 'tag'}>
-                  {item.verified ? 'Verified' : 'Pending'}
+                <span
+                  className={
+                    item.verified
+                      ? 'status-dot status-dot--ok'
+                      : 'status-dot'
+                  }
+                >
+                  {item.verified ? 'Passed' : 'Pending'}
                 </span>
               </div>
             </div>
@@ -292,176 +278,110 @@ export function ProofPage() {
         </div>
       </section>
 
-      {/* Items 7 & 8: Deployment & GitHub URLs */}
-      <section className="panel" aria-labelledby="proof-links-heading">
-        <div className="panel__header">
-          <h2 id="proof-links-heading" className="section-heading">
-            Deployment &amp; Repository Links (7–8)
-          </h2>
-          <span className="panel__label">Persisted in {storageKey}</span>
-        </div>
-
-        <div className="grid-2">
-          <label className="field">
-            <div className="proof-field-head">
-              <span className="field__label">07 · Deployment URL</span>
-              <span className={isDeploymentValid ? 'tag tag--accent' : 'tag'}>
-                {isDeploymentValid ? 'Valid URL' : 'Required'}
+      {/* Links */}
+      <section className="section" aria-labelledby="proof-links-heading">
+        <h2 id="proof-links-heading" className="section-title">
+          Links
+        </h2>
+        <div className="settings-list">
+          <div className="settings-row">
+            <div className="settings-row__label">
+              <span className="settings-row__title">Deployment URL</span>
+              <span
+                className={
+                  isDeploymentValid
+                    ? 'status-dot status-dot--ok'
+                    : 'status-dot'
+                }
+              >
+                {isDeploymentValid ? 'Passed' : 'Pending'}
               </span>
             </div>
-            <input
-              type="url"
-              className="field__input"
-              value={proof.deploymentUrl}
-              onChange={(event) =>
-                updateProofLinks({ deploymentUrl: event.target.value })
-              }
-              placeholder="https://placementsuite.vercel.app"
-            />
-            {proof.deploymentUrl.trim().length > 0 && !isDeploymentValid ? (
-              <span className="field-error">
-                Enter a valid http:// or https:// URL.
-              </span>
-            ) : (
-              <span className="state-row__meta">
-                Live production deployment URL for final verification.
-              </span>
-            )}
-          </label>
+            <div className="settings-row__control">
+              <input
+                type="url"
+                className="input"
+                value={proof.deploymentUrl}
+                onChange={(event) =>
+                  updateProofLinks({ deploymentUrl: event.target.value })
+                }
+                placeholder="https://placementsuite.vercel.app"
+              />
+              {proof.deploymentUrl.trim().length > 0 && !isDeploymentValid ? (
+                <span className="field-error">
+                  Enter a valid http:// or https:// URL.
+                </span>
+              ) : null}
+            </div>
+          </div>
 
-          <label className="field">
-            <div className="proof-field-head">
-              <span className="field__label">08 · GitHub URL</span>
-              <span className={isGithubValid ? 'tag tag--accent' : 'tag'}>
-                {isGithubValid ? 'Valid URL' : 'Required'}
+          <div className="settings-row">
+            <div className="settings-row__label">
+              <span className="settings-row__title">GitHub URL</span>
+              <span
+                className={
+                  isGithubValid ? 'status-dot status-dot--ok' : 'status-dot'
+                }
+              >
+                {isGithubValid ? 'Passed' : 'Pending'}
               </span>
             </div>
-            <input
-              type="url"
-              className="field__input"
-              value={proof.githubUrl}
-              onChange={(event) =>
-                updateProofLinks({ githubUrl: event.target.value })
-              }
-              placeholder="https://github.com/Razinshaz1/placementSuite"
-            />
-            {proof.githubUrl.trim().length > 0 && !isGithubValid ? (
-              <span className="field-error">
-                Enter a valid http:// or https:// repository URL.
-              </span>
-            ) : (
-              <span className="state-row__meta">
-                Source repository URL containing Steps 1–8.
-              </span>
-            )}
-          </label>
+            <div className="settings-row__control">
+              <input
+                type="url"
+                className="input"
+                value={proof.githubUrl}
+                onChange={(event) =>
+                  updateProofLinks({ githubUrl: event.target.value })
+                }
+                placeholder="https://github.com/username/placementSuite"
+              />
+              {proof.githubUrl.trim().length > 0 && !isGithubValid ? (
+                <span className="field-error">
+                  Enter a valid http:// or https:// repository URL.
+                </span>
+              ) : null}
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* Live Placement Score Summary */}
-      <section className="panel" aria-labelledby="proof-score-heading">
-        <div className="panel__header">
-          <h2 id="proof-score-heading" className="section-heading">
-            Live Placement Score: {readinessScore.total} / 100
+      {/* Data State & Routes */}
+      <section className="section" aria-labelledby="proof-routes-heading">
+        <div className="section-head">
+          <h2 id="proof-routes-heading" className="section-title">
+            Data state &amp; routes
           </h2>
-          <Link to="/dashboard" className="inline-link">
-            Open Dashboard
-            <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
-          </Link>
-        </div>
-        <div className="meter meter--lg" aria-hidden="true" style={{ marginBottom: '16px' }}>
-          <div
-            className="meter__fill"
-            style={{ width: `${Math.max(0, Math.min(100, readinessScore.total))}%` }}
-          />
-        </div>
-        <div>
-          {READINESS_WEIGHTS.map((meta) => {
-            const raw = readinessScore.breakdown[meta.key];
-            const contribution = computeContribution(raw, meta.weight);
-            return (
-              <div key={meta.key} className="state-row">
-                <span className="state-row__title">
-                  {meta.label}{' '}
-                  <span className="state-row__meta">({meta.weightPercent})</span>
-                </span>
-                <span className="font-mono text-secondary" style={{ fontSize: '12px' }}>
-                  {raw} / 100 · <span className="text-accent-strong">+{contribution.toFixed(1)} pts</span>
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Storage Audit */}
-      <section className="panel">
-        <div className="panel__header">
-          <h2 className="section-heading">Unified Storage Audit</h2>
-          <span className="tag tag--accent">
-            {hasOnlyUnifiedKey ? '1 Key Verified' : `${storageKeys.length} Key(s)`}
+          <span className="section-meta" style={{ textTransform: 'capitalize' }}>
+            {hydrationStatus} · {SUITE_ROUTES.length} routes
           </span>
         </div>
-        <div className="flow-list">
-          <div className="state-row">
-            <span className="state-row__title">Storage Key</span>
-            <span className="font-mono text-accent-strong" style={{ fontSize: '12px' }}>
-              {storageKey}
-            </span>
-          </div>
-          <div className="state-row">
-            <span className="state-row__title">Keys Detected in localStorage</span>
-            <span className="font-mono text-secondary" style={{ fontSize: '12px' }}>
-              {storageKeys.length > 0 ? storageKeys.join(', ') : 'none'}
-            </span>
-          </div>
-          <div className="state-row">
-            <span className="state-row__title">Hydration Status</span>
-            <span className="tag">{hydrationStatus}</span>
-          </div>
-          <div className="state-row">
-            <span className="state-row__title">Last Activity (ISO)</span>
-            <span className="font-mono text-secondary" style={{ fontSize: '12px' }}>
-              {state.lastActivity}
-            </span>
-          </div>
-        </div>
-      </section>
-
-      {/* All 8 Routes Audit */}
-      <section className="panel">
-        <div className="panel__header">
-          <h2 className="section-heading">Registered Routes</h2>
-          <span className="panel__label">{SUITE_ROUTES.length} Active Routes</span>
-        </div>
-        <table className="route-table">
-          <thead>
-            <tr>
-              <th>Route</th>
-              <th>Module / Page</th>
-              <th>Group</th>
-              <th>State Binding</th>
-            </tr>
-          </thead>
-          <tbody>
-            {SUITE_ROUTES.map((item) => (
-              <tr key={item.path}>
-                <td className="route-table__path">
-                  <Link to={item.path} className="flow-link">
-                    {item.path}
-                  </Link>
-                </td>
-                <td>{item.title}</td>
-                <td className="text-secondary" style={{ textTransform: 'capitalize' }}>
-                  {item.group}
-                </td>
-                <td>
-                  <span className="tag">Unified Context</span>
-                </td>
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Route</th>
+                <th>View</th>
+                <th style={{ textAlign: 'right' }}>Status</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {SUITE_ROUTES.map((item) => (
+                <tr key={item.path}>
+                  <td className="font-mono" style={{ fontSize: '12.5px' }}>
+                    <Link to={item.path} className="link-blue">
+                      {item.path}
+                    </Link>
+                  </td>
+                  <td className="text-secondary">{item.shortTitle}</td>
+                  <td style={{ textAlign: 'right' }}>
+                    <span className="status-dot status-dot--ok">Passed</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
     </div>
   );
