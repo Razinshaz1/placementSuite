@@ -410,6 +410,58 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const toggleSaveJob = useCallback((job: JobMatch) => {
+    setState((prev) => {
+      const existingJob = prev.jobMatches.find((item) => item.id === job.id);
+      const currentlySaved = Boolean(existingJob?.saved ?? job.saved);
+      const nextSaved = !currentlySaved;
+
+      const updatedJob: JobMatch = {
+        ...(existingJob ?? job),
+        saved: nextSaved,
+        status: nextSaved
+          ? (existingJob?.status && existingJob.status !== 'New'
+              ? existingJob.status
+              : 'Saved')
+          : (existingJob?.status === 'Saved' ? 'New' : existingJob?.status ?? 'New'),
+      };
+
+      const nextJobs = existingJob
+        ? prev.jobMatches.map((item) => (item.id === job.id ? updatedJob : item))
+        : [updatedJob, ...prev.jobMatches];
+
+      let nextApplications = prev.applications;
+      if (nextSaved) {
+        const hasApp = prev.applications.some((app) => app.jobId === job.id);
+        if (!hasApp) {
+          nextApplications = [
+            {
+              id: createId('app'),
+              jobId: job.id,
+              company: updatedJob.company,
+              role: updatedJob.title,
+              stage: 'Saved',
+              updatedAt: nowIso(),
+              notes: 'Saved from Job Intelligence.',
+            },
+            ...prev.applications,
+          ];
+        }
+      } else {
+        // Unsaving removes an untouched 'Saved' record; progressed interviews stay safe.
+        nextApplications = prev.applications.filter(
+          (app) => !(app.jobId === job.id && app.stage === 'Saved'),
+        );
+      }
+
+      return finalizeState({
+        ...prev,
+        jobMatches: nextJobs,
+        applications: nextApplications,
+      });
+    });
+  }, []);
+
   const addApplication = useCallback((input: AddApplicationInput) => {
     setState((prev) => {
       const timestamp = nowIso();
@@ -504,7 +556,9 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
       );
       const nextJobs = target.jobId
         ? prev.jobMatches.map((job) =>
-            job.id === target.jobId ? { ...job, status: 'New' } : job,
+            job.id === target.jobId
+              ? { ...job, status: 'New', saved: false }
+              : job,
           )
         : prev.jobMatches;
 
@@ -735,6 +789,7 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
       savePreferencesNow,
       updateResumeData,
       saveJob,
+      toggleSaveJob,
       addApplication,
       updateApplicationStage,
       updateApplicationNotes,
@@ -767,6 +822,7 @@ export function PlacementSuiteProvider({ children }: { children: ReactNode }) {
       savePreferencesNow,
       updateResumeData,
       saveJob,
+      toggleSaveJob,
       addApplication,
       updateApplicationStage,
       updateApplicationNotes,

@@ -3,12 +3,13 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   Bookmark,
-  Check,
+  Briefcase,
   ExternalLink,
   Plus,
   Search,
   X,
 } from 'lucide-react';
+import { CompanyBadge, EmptyIconFrame } from '../components/Visuals';
 import {
   computeJobMatchScore,
   extractSkillsByCategory,
@@ -27,7 +28,11 @@ function formatShortDate(iso: string): string {
 }
 
 function statusDotClass(status: string): string {
-  if (status === 'Offer' || status === 'Interview Scheduled' || status === 'Interview Completed') {
+  if (
+    status === 'Offer' ||
+    status === 'Interview Scheduled' ||
+    status === 'Interview Completed'
+  ) {
     return 'status-dot status-dot--ok';
   }
   if (status === 'Applied' || status === 'Saved') {
@@ -40,7 +45,7 @@ function statusDotClass(status: string): string {
 }
 
 export function JobsPage() {
-  const { state, saveJob, addApplication, loadDemoData } = usePlacementSuite();
+  const { state, saveJob, toggleSaveJob, loadDemoData } = usePlacementSuite();
 
   const [query, setQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState('All');
@@ -66,11 +71,6 @@ export function JobsPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [selectedJobId]);
 
-  const savedJobIds = useMemo(
-    () =>
-      new Set(state.applications.filter((app) => app.jobId).map((app) => app.jobId)),
-    [state.applications],
-  );
   const analyzedJobIds = useMemo(
     () => new Set(state.jdAnalyses.filter((a) => a.jobId).map((a) => a.jobId)),
     [state.jdAnalyses],
@@ -117,7 +117,14 @@ export function JobsPage() {
         return true;
       })
       .sort((a, b) => b.matchScore - a.matchScore);
-  }, [state.jobMatches, query, roleFilter, locationFilter, statusFilter, minMatchFilter]);
+  }, [
+    state.jobMatches,
+    query,
+    roleFilter,
+    locationFilter,
+    statusFilter,
+    minMatchFilter,
+  ]);
 
   const selectedJob = selectedJobId
     ? state.jobMatches.find((job) => job.id === selectedJobId) ?? null
@@ -136,21 +143,6 @@ export function JobsPage() {
     setLocationFilter('All');
     setStatusFilter('All');
     setMinMatchFilter('0');
-  };
-
-  const handleSaveJob = (job: JobMatch) => {
-    const nextStatus =
-      job.status === 'New' || !job.status ? 'Saved' : job.status;
-    saveJob({ ...job, status: nextStatus });
-    if (!savedJobIds.has(job.id)) {
-      addApplication({
-        jobId: job.id,
-        company: job.company,
-        role: job.title,
-        stage: 'Saved',
-        notes: 'Saved from Job Intelligence.',
-      });
-    }
   };
 
   const handleAddCustomJob = (event: FormEvent) => {
@@ -180,6 +172,7 @@ export function JobsPage() {
       skillsRequired,
       postedAt: new Date().toISOString(),
       status: 'New',
+      saved: false,
       source: 'Manual',
     };
 
@@ -199,7 +192,7 @@ export function JobsPage() {
         <div className="page-head__copy">
           <h1 className="page-title">Job Intelligence</h1>
           <p className="page-sub">
-            Review matched roles, inspect details, and send shortlisted JDs straight to the analyzer.
+            Review matched roles, bookmark favorites for analysis, and inspect full details.
           </p>
         </div>
         <div className="page-head__action">
@@ -285,7 +278,7 @@ export function JobsPage() {
             </label>
             <div style={{ display: 'flex', gap: '8px' }}>
               <button type="submit" className="btn-primary">
-                Save Job
+                Add Role
               </button>
               <button
                 type="button"
@@ -299,7 +292,6 @@ export function JobsPage() {
         </section>
       ) : null}
 
-      {/* Clean Single-Row Search & Horizontal Filter Bar */}
       <div className="filter-bar" role="search">
         <div className="search-wrap">
           <Search
@@ -383,30 +375,47 @@ export function JobsPage() {
         ) : null}
       </div>
 
-      {/* Table View */}
       {state.jobMatches.length === 0 ? (
         <div className="empty-state">
+          <EmptyIconFrame>
+            <Briefcase size={20} strokeWidth={1.75} />
+          </EmptyIconFrame>
           <p className="empty-state__title">No jobs tracked yet</p>
           <p className="empty-state__desc">
-            Add a job opening manually or load sample data in Settings to explore matching and analysis.
+            Add a job opening manually or load sample data to explore matching and analysis.
           </p>
           <div className="empty-state__actions">
-            <button type="button" className="btn-primary" onClick={() => setShowAddForm(true)}>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => setShowAddForm(true)}
+            >
               Add Job
             </button>
-            <button type="button" className="btn-secondary" onClick={loadDemoData}>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={loadDemoData}
+            >
               Load sample data
             </button>
           </div>
         </div>
       ) : filteredJobs.length === 0 ? (
         <div className="empty-state">
+          <EmptyIconFrame>
+            <Search size={18} strokeWidth={1.75} />
+          </EmptyIconFrame>
           <p className="empty-state__title">No matching jobs</p>
           <p className="empty-state__desc">
             Try loosening your search query or clearing the active filters.
           </p>
           <div className="empty-state__actions">
-            <button type="button" className="btn-secondary" onClick={clearFilters}>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={clearFilters}
+            >
               Clear filters
             </button>
           </div>
@@ -426,7 +435,7 @@ export function JobsPage() {
             </thead>
             <tbody>
               {filteredJobs.map((job) => {
-                const isSaved = savedJobIds.has(job.id) || job.status === 'Saved';
+                const isSaved = Boolean(job.saved);
                 const isAnalyzed = analyzedJobIds.has(job.id);
                 const isSelected = selectedJobId === job.id;
 
@@ -438,11 +447,16 @@ export function JobsPage() {
                     style={{ cursor: 'pointer' }}
                   >
                     <td>
-                      <div className="cell-primary">{job.title}</div>
-                      <div className="cell-sub">
-                        {job.company}
-                        {job.source ? ` · ${job.source}` : ''}
-                        {isAnalyzed ? ' · Analyzed' : ''}
+                      <div className="company-cell">
+                        <CompanyBadge company={job.company} size={32} />
+                        <div style={{ minWidth: 0 }}>
+                          <div className="cell-primary">{job.title}</div>
+                          <div className="cell-sub">
+                            {job.company}
+                            {job.source ? ` · ${job.source}` : ''}
+                            {isAnalyzed ? ' · Analyzed' : ''}
+                          </div>
+                        </div>
                       </div>
                     </td>
                     <td className="text-secondary">{job.location}</td>
@@ -473,20 +487,21 @@ export function JobsPage() {
                       <div className="cell-actions">
                         <button
                           type="button"
-                          className="btn-ghost"
-                          onClick={() => handleSaveJob(job)}
+                          className={
+                            isSaved
+                              ? 'save-toggle save-toggle--saved'
+                              : 'save-toggle'
+                          }
+                          aria-pressed={isSaved}
+                          onClick={() => toggleSaveJob(job)}
                         >
-                          {isSaved ? (
-                            <>
-                              <Check size={13} strokeWidth={2} aria-hidden="true" />
-                              Saved
-                            </>
-                          ) : (
-                            <>
-                              <Bookmark size={13} strokeWidth={1.75} aria-hidden="true" />
-                              Save
-                            </>
-                          )}
+                          <Bookmark
+                            size={12}
+                            strokeWidth={1.85}
+                            fill={isSaved ? 'currentColor' : 'none'}
+                            aria-hidden="true"
+                          />
+                          {isSaved ? 'Saved' : 'Save'}
                         </button>
                         <Link
                           to={`/analyze?jobId=${encodeURIComponent(job.id)}`}
@@ -520,13 +535,16 @@ export function JobsPage() {
             aria-labelledby="job-drawer-title"
           >
             <div className="drawer__head">
-              <div>
-                <h2 id="job-drawer-title" className="drawer__title">
-                  {selectedJob.title}
-                </h2>
-                <p className="drawer__sub">
-                  {selectedJob.company} · {selectedJob.location}
-                </p>
+              <div className="company-cell">
+                <CompanyBadge company={selectedJob.company} size={40} />
+                <div>
+                  <h2 id="job-drawer-title" className="drawer__title">
+                    {selectedJob.title}
+                  </h2>
+                  <p className="drawer__sub">
+                    {selectedJob.company} · {selectedJob.location}
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
@@ -596,20 +614,22 @@ export function JobsPage() {
               <div className="drawer__actions">
                 <button
                   type="button"
-                  className="btn-secondary"
-                  onClick={() => handleSaveJob(selectedJob)}
+                  className={
+                    selectedJob.saved
+                      ? 'save-toggle save-toggle--saved'
+                      : 'save-toggle'
+                  }
+                  style={{ height: '36px', padding: '0 14px', fontSize: '13px' }}
+                  aria-pressed={Boolean(selectedJob.saved)}
+                  onClick={() => toggleSaveJob(selectedJob)}
                 >
-                  {savedJobIds.has(selectedJob.id) || selectedJob.status === 'Saved' ? (
-                    <>
-                      <Check size={14} strokeWidth={2} aria-hidden="true" />
-                      Saved
-                    </>
-                  ) : (
-                    <>
-                      <Bookmark size={14} strokeWidth={1.75} aria-hidden="true" />
-                      Save
-                    </>
-                  )}
+                  <Bookmark
+                    size={13}
+                    strokeWidth={1.85}
+                    fill={selectedJob.saved ? 'currentColor' : 'none'}
+                    aria-hidden="true"
+                  />
+                  {selectedJob.saved ? 'Saved' : 'Save'}
                 </button>
                 {selectedJob.applyUrl ? (
                   <a

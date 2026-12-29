@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, X } from 'lucide-react';
+import { CompanyBadge, ScoreRing } from '../components/Visuals';
 import type { NotificationPriority } from '../store/notificationEngine';
 import {
   computeContribution,
@@ -59,9 +60,12 @@ export function DashboardPage() {
       {/* Clean Single Score Header */}
       <section className="score-summary" aria-label="Overall readiness score">
         <div className="score-summary__top">
-          <div className="score-summary__figure">
-            <span className="score-summary__num">{readinessScore.total}</span>
-            <span className="score-summary__denom">/ 100</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <ScoreRing value={readinessScore.total} size={52} strokeWidth={4.5} />
+            <div className="score-summary__figure">
+              <span className="score-summary__num">{readinessScore.total}</span>
+              <span className="score-summary__denom">/ 100</span>
+            </div>
           </div>
           <span className="section-meta">{nextAction.tag}</span>
         </div>
@@ -161,11 +165,14 @@ export function DashboardPage() {
                   className="ledger-row"
                   style={{ padding: '12px 4px' }}
                 >
-                  <div className="ledger-row__main">
-                    <span className="ledger-row__title">{job.title}</span>
-                    <span className="ledger-row__desc">
-                      {job.company} · {job.location}
-                    </span>
+                  <div className="company-cell" style={{ flex: 1 }}>
+                    <CompanyBadge company={job.company} size={32} />
+                    <div className="ledger-row__main">
+                      <span className="ledger-row__title">{job.title}</span>
+                      <span className="ledger-row__desc">
+                        {job.company} · {job.location}
+                      </span>
+                    </div>
                   </div>
                   <span className="ledger-row__metric">{job.matchScore}%</span>
                 </Link>

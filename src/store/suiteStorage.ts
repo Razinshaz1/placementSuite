@@ -136,21 +136,30 @@ function sanitizeResumeData(raw: unknown, fallback: ResumeData): ResumeData {
   };
 }
 
-function sanitizeJobMatches(raw: unknown): JobMatch[] {
+function sanitizeJobMatches(raw: unknown, appJobIds?: Set<string>): JobMatch[] {
   if (!Array.isArray(raw)) return [];
-  return raw.filter(isRecord).map((job, idx) => ({
-    id: asString(job.id, `job-${idx}`),
-    title: asString(job.title),
-    company: asString(job.company),
-    location: asString(job.location),
-    matchScore: Math.max(0, Math.min(100, Math.round(asNumber(job.matchScore, 0)))),
-    jdText: asString(job.jdText),
-    skillsRequired: asStringArray(job.skillsRequired),
-    postedAt: asString(job.postedAt),
-    status: asString(job.status, 'New'),
-    source: typeof job.source === 'string' ? job.source : undefined,
-    applyUrl: typeof job.applyUrl === 'string' ? job.applyUrl : undefined,
-  }));
+  return raw.filter(isRecord).map((job, idx) => {
+    const id = asString(job.id, `job-${idx}`);
+    const status = asString(job.status, 'New');
+    const saved =
+      typeof job.saved === 'boolean'
+        ? job.saved
+        : status === 'Saved' || Boolean(appJobIds?.has(id));
+    return {
+      id,
+      title: asString(job.title),
+      company: asString(job.company),
+      location: asString(job.location),
+      matchScore: Math.max(0, Math.min(100, Math.round(asNumber(job.matchScore, 0)))),
+      jdText: asString(job.jdText),
+      skillsRequired: asStringArray(job.skillsRequired),
+      postedAt: asString(job.postedAt),
+      status,
+      saved,
+      source: typeof job.source === 'string' ? job.source : undefined,
+      applyUrl: typeof job.applyUrl === 'string' ? job.applyUrl : undefined,
+    };
+  });
 }
 
 function sanitizeApplications(raw: unknown): ApplicationRecord[] {
@@ -274,11 +283,16 @@ export function sanitizeSuiteState(parsed: unknown): {
     Array.isArray(parsed.applications) &&
     Array.isArray(parsed.jdAnalyses);
 
+  const sanitizedApplications = sanitizeApplications(parsed.applications);
+  const appJobIds = new Set(
+    sanitizedApplications.map((app) => app.jobId).filter(Boolean),
+  );
+
   const base: Omit<PlacementSuiteState, 'readinessScore'> = {
     preferences: sanitizePreferences(parsed.preferences, defaults.preferences),
     resumeData: sanitizeResumeData(parsed.resumeData, defaults.resumeData),
-    jobMatches: sanitizeJobMatches(parsed.jobMatches),
-    applications: sanitizeApplications(parsed.applications),
+    jobMatches: sanitizeJobMatches(parsed.jobMatches, appJobIds),
+    applications: sanitizedApplications,
     jdAnalyses: sanitizeJdAnalyses(parsed.jdAnalyses),
     dismissedNotificationIds: asStringArray(parsed.dismissedNotificationIds),
     proof: sanitizeProofData(parsed.proof, defaults.proof),

@@ -86,6 +86,7 @@ export interface JobMatch {
   skillsRequired: string[];
   postedAt: string;
   status: string;
+  saved?: boolean;
   source?: string;
   applyUrl?: string;
 }
@@ -198,6 +199,7 @@ export interface PlacementSuiteActions {
     updater: Partial<ResumeData> | ((prev: ResumeData) => ResumeData),
   ) => void;
   saveJob: (job: JobMatch) => void;
+  toggleSaveJob: (job: JobMatch) => void;
   addApplication: (application: AddApplicationInput) => void;
   updateApplicationStage: (
     applicationId: string,

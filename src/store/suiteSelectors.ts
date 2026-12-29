@@ -245,3 +245,178 @@ export function getNextActionRecommendation(
     tag: 'Pipeline Execution',
   };
 }
+
+export interface ActivityFeedItem {
+  id: string;
+  label: string;
+  detail: string;
+  timestamp: string;
+  path: string;
+}
+
+export function getActivityFeed(
+  state: PlacementSuiteState,
+  limit = 6,
+): ActivityFeedItem[] {
+  const items: ActivityFeedItem[] = [];
+
+  for (const app of state.applications) {
+    items.push({
+      id: `act-app-${app.id}`,
+      label: app.stage === 'Saved' ? 'Saved job' : `Moved to ${app.stage}`,
+      detail: `${app.role} · ${app.company}`,
+      timestamp: app.updatedAt,
+      path: '/applications',
+    });
+  }
+
+  for (const analysis of state.jdAnalyses) {
+    items.push({
+      id: `act-jd-${analysis.id}`,
+      label: 'Analyzed JD',
+      detail: `${analysis.role} · ${analysis.company} (${analysis.finalScore}/100)`,
+      timestamp: analysis.updatedAt,
+      path: analysis.jobId
+        ? `/analyze?jobId=${encodeURIComponent(analysis.jobId)}`
+        : '/analyze',
+    });
+  }
+
+  for (const job of state.jobMatches.slice(0, 6)) {
+    if (job.saved) continue;
+    items.push({
+      id: `act-job-${job.id}`,
+      label: 'Matched role',
+      detail: `${job.title} · ${job.company} (${job.matchScore}%)`,
+      timestamp: job.postedAt,
+      path: '/jobs',
+    });
+  }
+
+  if (state.resumeData.personalInfo.name.trim()) {
+    items.push({
+      id: 'act-resume',
+      label: 'Resume updated',
+      detail: `${state.resumeData.template} template · ATS ${state.resumeData.atsScore}/100`,
+      timestamp: state.lastActivity,
+      path: '/resume',
+    });
+  }
+
+  return items
+    .sort((a, b) => (Date.parse(b.timestamp) || 0) - (Date.parse(a.timestamp) || 0))
+    .slice(0, limit);
+}
+
+export function getReadinessTrend(state: PlacementSuiteState): Array<{
+  label: string;
+  score: number;
+  activity: number;
+}> {
+  const now = new Date();
+  const buckets: Array<{ key: string; label: string; activity: number }> = [];
+  for (let i = 6; i >= 0; i -= 1) {
+    const d = new Date(now);
+    d.setDate(now.getDate() - i);
+    const key = d.toISOString().slice(0, 10);
+    const label = d.toLocaleDateString(undefined, { weekday: 'short' });
+    buckets.push({ key, label, activity: 0 });
+  }
+
+  const bump = (iso: string) => {
+    const key = iso.slice(0, 10);
+    const bucket = buckets.find((b) => b.key === key);
+    if (bucket) bucket.activity += 1;
+  };
+
+  for (const job of state.jobMatches) bump(job.postedAt);
+  for (const app of state.applications) bump(app.updatedAt);
+  for (const analysis of state.jdAnalyses) bump(analysis.updatedAt);
+
+  const currentTotal = state.readinessScore.total;
+  const totalEvents = buckets.reduce((acc, b) => acc + b.activity, 0);
+
+  if (currentTotal === 0) {
+    return buckets.map((b) => ({ label: b.label, score: 0, activity: b.activity }));
+  }
+
+  const startFloor = Math.max(8, Math.round(currentTotal * 0.55));
+  let cumulative = 0;
+
+  return buckets.map((bucket, idx) => {
+    cumulative += bucket.activity;
+    const progress =
+      totalEvents > 0
+        ? cumulative / totalEvents
+        : idx / Math.max(1, buckets.length - 1);
+    const score =
+      idx === buckets.length - 1
+        ? currentTotal
+        : Math.round(startFloor + (currentTotal - startFloor) * progress);
+    return {
+      label: bucket.label,
+      score: Math.max(0, Math.min(100, score)),
+      activity: bucket.activity,
+    };
+  });
+}
+
+export interface RecommendedActionItem {
+  id: string;
+  label: string;
+  done: boolean;
+  path: string;
+}
+
+export function getRecommendedActions(
+  state: PlacementSuiteState,
+): RecommendedActionItem[] {
+  const savedJobs = state.jobMatches.filter((j) => j.saved);
+  const analyzedIds = new Set(state.jdAnalyses.map((a) => a.jobId));
+  const unanalyzedSaved = savedJobs.find((j) => !analyzedIds.has(j.id));
+  const appliedCount = state.applications.filter(
+    (app) => app.stage === 'Applied',
+  ).length;
+
+  const actions: RecommendedActionItem[] = [
+    {
+      id: 'rec-resume',
+      label:
+        state.resumeData.atsScore >= 70
+          ? 'Keep resume skills aligned (ATS 70+)'
+          : 'Upload or update resume to reach ATS 70+',
+      done: state.resumeData.atsScore >= 70,
+      path: '/resume',
+    },
+    {
+      id: 'rec-analyze',
+      label: unanalyzedSaved
+        ? `Analyze saved job: ${unanalyzedSaved.company}`
+        : savedJobs.length === 0
+          ? 'Bookmark a job in Job Intelligence'
+          : 'Review analyzed JD skill gaps',
+      done: savedJobs.length > 0 && !unanalyzedSaved,
+      path: unanalyzedSaved
+        ? `/analyze?jobId=${encodeURIComponent(unanalyzedSaved.id)}`
+        : savedJobs.length === 0
+          ? '/jobs'
+          : '/analyze',
+    },
+    {
+      id: 'rec-followup',
+      label:
+        appliedCount > 0
+          ? `Follow up on ${appliedCount} applied role${appliedCount === 1 ? '' : 's'}`
+          : 'Move a saved role to Applied',
+      done: state.applications.some(
+        (app) =>
+          app.stage === 'Interview Scheduled' ||
+          app.stage === 'Interview Completed' ||
+          app.stage === 'Offer',
+      ),
+      path: '/applications',
+    },
+  ];
+
+  return actions;
+}

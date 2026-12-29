@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Plus } from 'lucide-react';
+import { ArrowRight, Bookmark, FileSearch, Plus } from 'lucide-react';
+import { EmptyIconFrame } from '../components/Visuals';
 import {
   buildDeterministicJdAnalysis,
   crossCheckSkillsWithResume,
@@ -85,7 +86,7 @@ function AnalyzerForm({
         </label>
       </div>
       <label className="field">
-        <span className="field__label">Job description</span>
+        <span className="field__label">Paste JD text</span>
         <textarea
           className="textarea"
           rows={10}
@@ -127,6 +128,12 @@ export function AnalyzePage() {
   const selectedJob = selectedJobId
     ? state.jobMatches.find((job) => job.id === selectedJobId) ?? null
     : null;
+
+  // Strictly filter selector dropdown to saved jobs only.
+  const savedJobs = state.jobMatches.filter((job) => job.saved === true);
+  const dropdownValue = savedJobs.some((job) => job.id === selectedJobId)
+    ? (selectedJobId ?? '')
+    : '';
 
   const [lastAddedSkill, setLastAddedSkill] = useState<string | null>(null);
 
@@ -197,20 +204,33 @@ export function AnalyzePage() {
         <div className="page-head__copy">
           <h1 className="page-title">JD Analyzer</h1>
           <p className="page-sub">
-            Extract required skills, identify gaps against your resume, and map interview rounds.
+            Analyze a saved job or paste any JD text to identify skill gaps and interview rounds.
           </p>
         </div>
       </header>
 
       <div className="analyze-split">
-        {/* Left: Input / Selection */}
+        {/* Left: Saved Job Selector + Manual JD Input */}
         <div className="analyze-pane">
-          {state.jobMatches.length > 0 ? (
-            <label className="field">
-              <span className="field__label">Load from Job Intelligence</span>
+          <div className="field">
+            <span className="field__label">Load from saved jobs</span>
+            {savedJobs.length === 0 ? (
+              <div className="saved-jobs-empty">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Bookmark size={14} strokeWidth={1.75} aria-hidden="true" />
+                  <span>
+                    No saved jobs yet. Bookmark a job in Job Intelligence to analyze it here.
+                  </span>
+                </div>
+                <Link to="/jobs" className="link-blue" style={{ alignSelf: 'flex-start' }}>
+                  Go to Job Intelligence
+                  <ArrowRight size={13} strokeWidth={1.75} aria-hidden="true" />
+                </Link>
+              </div>
+            ) : (
               <select
                 className="select"
-                value={selectedJobId ?? ''}
+                value={dropdownValue}
                 onChange={(event) => {
                   const id = event.target.value;
                   if (id) {
@@ -223,14 +243,14 @@ export function AnalyzePage() {
                 }}
               >
                 <option value="">Select a saved job…</option>
-                {state.jobMatches.map((job) => (
+                {savedJobs.map((job) => (
                   <option key={job.id} value={job.id}>
                     {job.title} — {job.company} ({job.matchScore}%)
                   </option>
                 ))}
               </select>
-            </label>
-          ) : null}
+            )}
+          </div>
 
           <AnalyzerForm
             key={formKey}
@@ -273,13 +293,16 @@ export function AnalyzePage() {
           ) : null}
         </div>
 
-        {/* Right: Structured Results separated by headings & hairlines */}
+        {/* Right: Structured Results */}
         <div className="analyze-pane">
           {!activeAnalysis || !alignment ? (
             <div className="empty-state">
+              <EmptyIconFrame>
+                <FileSearch size={20} strokeWidth={1.75} />
+              </EmptyIconFrame>
               <p className="empty-state__title">No analysis yet</p>
               <p className="empty-state__desc">
-                Select a job or paste a description on the left, then click Analyze JD.
+                Select a saved job or paste a description on the left, then click Analyze JD.
               </p>
               {state.jobMatches.length === 0 ? (
                 <div className="empty-state__actions">
@@ -306,6 +329,14 @@ export function AnalyzePage() {
                     </span>
                   </div>
                 </div>
+                <div className="progress progress--thin" aria-hidden="true">
+                  <div
+                    className="progress__fill progress__fill--blue"
+                    style={{
+                      width: `${Math.round(alignment.matchRatio * 100)}%`,
+                    }}
+                  />
+                </div>
                 {lastAddedSkill ? (
                   <div className="notice notice--ok" role="status">
                     Added <strong>{lastAddedSkill}</strong> to your resume. ATS is now{' '}
@@ -314,7 +345,6 @@ export function AnalyzePage() {
                 ) : null}
               </div>
 
-              {/* Key Skills */}
               <div className="analyze-result-block">
                 <h3 className="section-title">Key skills</h3>
                 <div>
@@ -347,7 +377,6 @@ export function AnalyzePage() {
                 </div>
               </div>
 
-              {/* Skill Gaps */}
               <div className="analyze-result-block">
                 <div className="section-head">
                   <h3 className="section-title">Skill gaps</h3>
@@ -383,7 +412,6 @@ export function AnalyzePage() {
                 )}
               </div>
 
-              {/* Matched Skills & Confidence */}
               {alignment.matched.length > 0 ? (
                 <div className="analyze-result-block">
                   <div className="section-head">
@@ -439,7 +467,6 @@ export function AnalyzePage() {
                 </div>
               ) : null}
 
-              {/* Interview Rounds */}
               <div className="analyze-result-block">
                 <h3 className="section-title">Interview rounds</h3>
                 <div>
@@ -455,7 +482,6 @@ export function AnalyzePage() {
                 </div>
               </div>
 
-              {/* Practice Checklist */}
               <div className="analyze-result-block">
                 <div className="section-head">
                   <h3 className="section-title">Prep checklist</h3>

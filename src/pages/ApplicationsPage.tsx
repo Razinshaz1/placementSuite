@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, MessageSquare, Trash2 } from 'lucide-react';
+import { ArrowRight, ListChecks, MessageSquare, Trash2 } from 'lucide-react';
+import { CompanyBadge, EmptyIconFrame } from '../components/Visuals';
 import { APPLICATION_STAGE_ORDER } from '../store/suiteSelectors';
 import { usePlacementSuite } from '../store/usePlacementSuite';
 import type { ApplicationStage } from '../types/suite';
@@ -107,6 +108,9 @@ export function ApplicationsPage() {
 
       {filtered.length === 0 ? (
         <div className="empty-state">
+          <EmptyIconFrame>
+            <ListChecks size={18} strokeWidth={1.75} />
+          </EmptyIconFrame>
           <p className="empty-state__title">
             {activeTab === 'All'
               ? 'No applications yet'
@@ -164,7 +168,10 @@ export function ApplicationsPage() {
                   <Fragment key={app.id}>
                     <tr>
                       <td>
-                        <div className="cell-primary">{app.company}</div>
+                        <div className="company-cell">
+                          <CompanyBadge company={app.company} size={28} />
+                          <span className="cell-primary">{app.company}</span>
+                        </div>
                       </td>
                       <td>
                         <div className="text-secondary">{app.role}</div>

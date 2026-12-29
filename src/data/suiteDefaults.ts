@@ -196,6 +196,7 @@ export function createDemoState(): PlacementSuiteState {
         skillsRequired: ['TypeScript', 'React', 'PostgreSQL', 'GraphQL', 'System Design'],
         postedAt: '2026-12-20T09:00:00.000Z',
         status: 'Interview Scheduled',
+        saved: true,
       },
       {
         id: 'job-2',
@@ -208,6 +209,7 @@ export function createDemoState(): PlacementSuiteState {
         skillsRequired: ['React', 'TypeScript', 'REST APIs', 'Testing'],
         postedAt: '2026-12-19T12:30:00.000Z',
         status: 'Applied',
+        saved: true,
       },
       {
         id: 'job-3',
@@ -220,6 +222,7 @@ export function createDemoState(): PlacementSuiteState {
         skillsRequired: ['Node.js', 'REST APIs', 'Docker', 'PostgreSQL', 'Testing'],
         postedAt: '2026-12-18T15:15:00.000Z',
         status: 'Saved',
+        saved: true,
       },
       {
         id: 'job-4',
@@ -232,6 +235,7 @@ export function createDemoState(): PlacementSuiteState {
         skillsRequired: ['React', 'TypeScript', 'Performance', 'UX Architecture'],
         postedAt: '2026-12-17T08:00:00.000Z',
         status: 'New',
+        saved: false,
       },
     ],
     applications: [

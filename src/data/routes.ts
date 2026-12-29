@@ -211,7 +211,9 @@ export const SUITE_ROUTES: SuiteRoute[] = [
 ];
 
 export const PIPELINE_ROUTES = SUITE_ROUTES.filter((r) => r.group === 'pipeline');
-export const SYSTEM_ROUTES = SUITE_ROUTES.filter((r) => r.group === 'system');
+export const SYSTEM_ROUTES = SUITE_ROUTES.filter(
+  (r) => r.group === 'system' && r.path !== '/proof',
+);
 export const OVERVIEW_ROUTE = SUITE_ROUTES[0];
 
 export function getRouteByPath(pathname: string): SuiteRoute {
