@@ -348,6 +348,70 @@ select:focus-visible {
   color: #FFFFFF;
 }
 
+.acct-link {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1;
+  padding: 4px 6px;
+  margin: -4px -6px;
+  border-radius: var(--r-md);
+  transition: background-color 0.14s ease;
+}
+
+.acct-link:hover,
+.acct-link--active {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.profile-avatar-sm {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-full);
+  background: var(--mint);
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.profile-avatar-sm img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.acct-link__meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.25;
+}
+
+.acct-link__name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #FFFFFF;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.acct-link__email {
+  font-size: 11px;
+  color: var(--sidebar-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .sidebar-backdrop {
   display: none;
 }
@@ -2632,54 +2696,74 @@ a.ledger-row:hover {
 }
 
 /* ==========================================================================
-   Auth Modal
+   Auth Page (/login) & Password Inputs
    ========================================================================== */
 
-.auth-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(17, 34, 32, 0.42);
-  backdrop-filter: blur(4px);
+.auth-page {
+  min-height: 100vh;
+  background: var(--bg);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
-  z-index: 100;
+  padding: 32px 16px;
+}
+
+.auth-shell {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+.auth-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.auth-brand .brand__mark {
+  background: var(--primary);
+  color: #FFFFFF;
+  width: 32px;
+  height: 32px;
+  font-size: 12px;
+}
+
+.auth-brand__name {
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
 }
 
 .auth-card {
   width: 100%;
-  max-width: 420px;
+  max-width: 440px;
   background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 14px;
-  padding: 28px;
-  box-shadow: var(--shadow-popover);
+  padding: 30px 28px;
+  box-shadow: 0 12px 32px rgba(13, 82, 73, 0.08);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
 }
 
-.auth-card__top {
+.auth-card__head {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.auth-card .brand__mark {
-  background: var(--primary);
-  color: #FFFFFF;
-}
-
-.auth-card .brand__name {
-  color: var(--ink);
+  flex-direction: column;
+  gap: 5px;
 }
 
 .auth-card__title {
   font-family: var(--font-serif);
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
   color: var(--ink);
   margin: 0;
 }
@@ -2691,32 +2775,267 @@ a.ledger-row:hover {
   margin: 0;
 }
 
+.auth-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-md);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+}
+
+.auth-tab {
+  height: 34px;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.auth-tab:hover {
+  color: var(--primary);
+}
+
+.auth-tab--active {
+  background: var(--surface);
+  color: var(--primary);
+  box-shadow: 0 1px 3px rgba(13, 82, 73, 0.1);
+}
+
+.auth-notice {
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.auth-notice svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
 .auth-success {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 12px 14px;
+  gap: 9px;
+  padding: 11px 14px;
   border-radius: var(--r-md);
   background: var(--mint);
+  border: 1px solid #B4E0D8;
   color: var(--primary);
   font-size: 13px;
   line-height: 1.45;
 }
 
-.auth-divider {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--ink-muted);
-  font-size: 12px;
+.auth-success svg {
+  flex-shrink: 0;
+  margin-top: 2px;
 }
 
-.auth-divider::before,
-.auth-divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--border);
+.password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-input {
+  padding-right: 40px;
+}
+
+.password-toggle {
+  position: absolute;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-sm);
+  color: var(--ink-muted);
+}
+
+.password-toggle:hover {
+  background: var(--surface-hover);
+  color: var(--primary);
+}
+
+.auth-submit {
+  width: 100%;
+  height: 40px;
+  margin-top: 2px;
+}
+
+.auth-alt {
+  display: flex;
+  justify-content: center;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.auth-alt__link {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--primary);
+  padding: 6px 8px 0 8px;
+}
+
+.auth-alt__link:hover {
+  color: var(--primary-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.auth-footnote {
+  font-size: 12px;
+  color: var(--ink-muted);
+  text-align: center;
+  margin: 0;
+  max-width: 380px;
+}
+
+.auth-loading {
+  font-size: 13.5px;
+  color: var(--ink-muted);
+  text-align: center;
+  padding: 20px 0;
+}
+
+/* ==========================================================================
+   Profile Page (/profile)
+   ========================================================================== */
+
+.profile-upload-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.profile-avatar-lg {
+  width: 72px;
+  height: 72px;
+  border-radius: var(--r-full);
+  background: var(--mint);
+  color: var(--primary);
+  border: 2px solid var(--border-strong);
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.profile-avatar-lg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.profile-upload-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.input--readonly {
+  background: var(--bg);
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+/* ==========================================================================
+   Applications Table — Desktop Fit (No Horizontal Scrollbar)
+   ========================================================================== */
+
+.apps-table-wrap {
+  overflow-x: visible;
+}
+
+.apps-table {
+  table-layout: auto;
+  width: 100%;
+}
+
+.apps-table th {
+  padding: 10px 10px;
+  font-size: 11.5px;
+}
+
+.apps-table td {
+  padding: 11px 10px;
+  font-size: 13px;
+}
+
+.apps-table th:first-child,
+.apps-table td:first-child {
+  padding-left: 14px;
+}
+
+.apps-table th:last-child,
+.apps-table td:last-child {
+  padding-right: 14px;
+}
+
+.apps-company-cell {
+  gap: 8px;
+}
+
+.apps-company-name {
+  white-space: nowrap;
+}
+
+.apps-role-cell {
+  max-width: 240px;
+}
+
+.apps-role-title {
+  line-height: 1.35;
+}
+
+.apps-role-note {
+  max-width: 220px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.apps-status-select {
+  padding: 4px 8px;
+  font-size: 11.5px;
+  max-width: 162px;
+}
+
+.apps-nowrap {
+  white-space: nowrap;
+  font-size: 12.5px;
+}
+
+.apps-actions {
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+
+.apps-action-link {
+  font-size: 12.5px;
+  padding: 0 4px;
+}
+
+.apps-notes-btn {
+  padding: 0 7px;
+  font-size: 12px;
+  height: 28px;
+}
+
+@media (max-width: 1024px) {
+  .apps-table-wrap {
+    overflow-x: auto;
+  }
 }
 
 /* ==========================================================================

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { Check } from 'lucide-react';
 import { TagInput } from '../components/TagInput';
-import { isSupabaseConfigured } from '../lib/supabase';
 import { usePlacementSuite } from '../store/usePlacementSuite';
 import type { ExperienceLevel, Preferences, WorkMode } from '../types/suite';
 
@@ -171,11 +171,11 @@ function PreferencesForm({
 }
 
 export function SettingsPage() {
+  const navigate = useNavigate();
   const {
     state,
     hydrationStatus,
     user,
-    openLoginModal,
     signOut,
     savePreferencesNow,
     loadDemoData,
@@ -223,37 +223,26 @@ export function SettingsPage() {
           <div className="settings-row__label">
             <span className="settings-row__title">Profile</span>
             <span className="settings-row__desc">
-              Account used for cloud sync across devices.
+              Manage your avatar, display name, and password.
             </span>
           </div>
           <div className="settings-row__control">
             <div className="settings-inline-actions">
-              <span
-                className={
-                  user ? 'status-dot status-dot--ok' : 'status-dot'
-                }
-              >
-                {user
-                  ? user.email ?? 'Signed in'
-                  : 'Guest (local browser only)'}
+              <span className="status-dot status-dot--ok">
+                {user?.email ?? 'Signed in'}
               </span>
-              {user ? (
-                <button
-                  type="button"
-                  className="btn-secondary btn-sm"
-                  onClick={() => void signOut()}
-                >
-                  Sign out
-                </button>
-              ) : isSupabaseConfigured ? (
-                <button
-                  type="button"
-                  className="btn-secondary btn-sm"
-                  onClick={openLoginModal}
-                >
-                  Sign in
-                </button>
-              ) : null}
+              <Link to="/profile" className="btn-secondary btn-sm">
+                Edit profile
+              </Link>
+              <button
+                type="button"
+                className="btn-secondary btn-sm"
+                onClick={() => {
+                  void signOut().then(() => navigate('/login', { replace: true }));
+                }}
+              >
+                Sign out
+              </button>
             </div>
           </div>
         </div>

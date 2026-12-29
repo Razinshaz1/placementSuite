@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutGrid,
   Briefcase,
@@ -21,8 +21,6 @@ import {
   type SuiteRoute,
 } from '../data/routes';
 import { usePlacementSuite } from '../store/usePlacementSuite';
-import { isSupabaseConfigured } from '../lib/supabase';
-import { LoginModal } from './LoginModal';
 import { NotificationBell } from './NotificationBell';
 
 const ROUTE_ICONS: Record<string, LucideIcon> = {
@@ -35,6 +33,15 @@ const ROUTE_ICONS: Record<string, LucideIcon> = {
   '/settings': Settings,
   '/proof': ShieldCheck,
 };
+
+function getInitials(name: string, email: string): string {
+  const source = name.trim() || email.split('@')[0] || 'U';
+  const parts = source.split(/[\s._-]+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+  return source.slice(0, 2).toUpperCase();
+}
 
 function SidebarNavItem({
   route,
@@ -69,12 +76,23 @@ export function AppShell() {
     null,
   );
   const location = useLocation();
-  const { user, openLoginModal, signOut } = usePlacementSuite();
+  const navigate = useNavigate();
+  const { state, user, signOut } = usePlacementSuite();
   const sidebarOpen = sidebarOpenForPath === location.pathname;
+  const isProfileRoute = location.pathname === '/profile';
   const currentRoute = getRouteByPath(location.pathname);
+  const topbarLabel = isProfileRoute ? 'Profile' : currentRoute.shortTitle;
 
   const isWideRoute =
     location.pathname === '/resume' || location.pathname === '/analyze';
+
+  const accountName =
+    state.profile.displayName || user?.displayName || user?.email || 'Account';
+  const accountEmail = user?.email ?? '';
+  const accountInitials = getInitials(
+    state.profile.displayName || user?.displayName || '',
+    accountEmail,
+  );
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
@@ -90,11 +108,21 @@ export function AppShell() {
   }, [sidebarOpen]);
 
   useEffect(() => {
+    if (isProfileRoute) {
+      document.title = 'Profile — The Placement Suite';
+      return;
+    }
     document.title =
       currentRoute.path === '/'
         ? 'The Placement Suite'
         : `${currentRoute.shortTitle} — The Placement Suite`;
-  }, [currentRoute]);
+  }, [currentRoute, isProfileRoute]);
+
+  const handleSignOut = async () => {
+    setSidebarOpenForPath(null);
+    await signOut();
+    navigate('/login', { replace: true });
+  };
 
   return (
     <div className="shell">
@@ -165,42 +193,33 @@ export function AppShell() {
         </nav>
 
         <div className="sidebar__footer">
-          {user ? (
-            <>
-              <div className="acct">
-                <span className="acct__dot" aria-hidden="true" />
-                <span className="acct__email" title={user.email ?? ''}>
-                  {user.email ?? 'Signed in'}
-                </span>
-              </div>
-              <button
-                type="button"
-                className="acct__action"
-                onClick={() => void signOut()}
-              >
-                Sign out
-              </button>
-            </>
-          ) : (
-            <>
-              <div className="acct">
-                <span
-                  className="acct__dot acct__dot--guest"
-                  aria-hidden="true"
-                />
-                <span className="acct__email">Guest</span>
-              </div>
-              {isSupabaseConfigured ? (
-                <button
-                  type="button"
-                  className="acct__action"
-                  onClick={openLoginModal}
-                >
-                  Sign in
-                </button>
+          <Link
+            to="/profile"
+            className={isProfileRoute ? 'acct-link acct-link--active' : 'acct-link'}
+            onClick={() => setSidebarOpenForPath(null)}
+            title="Open profile settings"
+          >
+            <span className="profile-avatar-sm" aria-hidden="true">
+              {state.profile.avatarDataUrl ? (
+                <img src={state.profile.avatarDataUrl} alt="" />
+              ) : (
+                accountInitials
+              )}
+            </span>
+            <span className="acct-link__meta">
+              <span className="acct-link__name">{accountName}</span>
+              {accountEmail && accountName !== accountEmail ? (
+                <span className="acct-link__email">{accountEmail}</span>
               ) : null}
-            </>
-          )}
+            </span>
+          </Link>
+          <button
+            type="button"
+            className="acct__action"
+            onClick={() => void handleSignOut()}
+          >
+            Sign out
+          </button>
         </div>
       </aside>
 
@@ -215,7 +234,7 @@ export function AppShell() {
             >
               <Menu size={16} strokeWidth={1.75} />
             </button>
-            <span className="breadcrumb">{currentRoute.shortTitle}</span>
+            <span className="breadcrumb">{topbarLabel}</span>
           </div>
 
           <div className="topbar__right">
@@ -229,8 +248,6 @@ export function AppShell() {
           <Outlet />
         </main>
       </div>
-
-      <LoginModal />
     </div>
   );
 }

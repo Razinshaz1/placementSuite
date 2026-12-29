@@ -19,6 +19,7 @@ import type {
   RoundMappingItem,
   SkillConfidence,
   StorageHydrationStatus,
+  UserProfile,
   WorkMode,
 } from '../types/suite';
 import { computeJdFinalScore, computeReadinessScore } from './suiteReadiness';
@@ -266,6 +267,20 @@ function sanitizeProofData(raw: unknown, fallback: ProofData): ProofData {
   };
 }
 
+function sanitizeProfile(raw: unknown, fallback: UserProfile): UserProfile {
+  if (!isRecord(raw)) return fallback;
+  return {
+    displayName: asString(raw.displayName, fallback.displayName),
+    headline: asString(raw.headline, fallback.headline),
+    bio: asString(raw.bio, fallback.bio),
+    avatarDataUrl: asString(raw.avatarDataUrl, fallback.avatarDataUrl),
+  };
+}
+
+export function getUserStorageKey(userId: string): string {
+  return `${STORAGE_KEY}:${userId}`;
+}
+
 export function sanitizeSuiteState(parsed: unknown): {
   state: PlacementSuiteState;
   status: StorageHydrationStatus;
@@ -289,6 +304,7 @@ export function sanitizeSuiteState(parsed: unknown): {
   );
 
   const base: Omit<PlacementSuiteState, 'readinessScore'> = {
+    profile: sanitizeProfile(parsed.profile, defaults.profile),
     preferences: sanitizePreferences(parsed.preferences, defaults.preferences),
     resumeData: sanitizeResumeData(parsed.resumeData, defaults.resumeData),
     jobMatches: sanitizeJobMatches(parsed.jobMatches, appJobIds),
@@ -308,18 +324,23 @@ export function sanitizeSuiteState(parsed: unknown): {
   };
 }
 
-export function hydrateSuiteState(): {
+export function hydrateSuiteState(userId?: string | null): {
   state: PlacementSuiteState;
   status: StorageHydrationStatus;
 } {
   const defaults = createDefaultState();
+
+  // Never expose any cached data when logged out.
+  if (!userId) {
+    return { state: defaults, status: 'default' };
+  }
 
   try {
     if (typeof window === 'undefined' || !window.localStorage) {
       return { state: defaults, status: 'default' };
     }
 
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(getUserStorageKey(userId));
     if (!raw) {
       return { state: defaults, status: 'default' };
     }
@@ -331,12 +352,33 @@ export function hydrateSuiteState(): {
   }
 }
 
-export function persistSuiteState(state: PlacementSuiteState): void {
+export function persistSuiteState(
+  state: PlacementSuiteState,
+  userId?: string | null,
+): void {
+  if (!userId) return;
   try {
     if (typeof window === 'undefined' || !window.localStorage) return;
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    window.localStorage.setItem(getUserStorageKey(userId), JSON.stringify(state));
   } catch {
     // Ignore storage quota or restricted-context errors cleanly.
+  }
+}
+
+export function clearUserSuiteStorage(userId?: string | null): void {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      if (userId) {
+        window.localStorage.removeItem(getUserStorageKey(userId));
+      }
+      // Also wipe any legacy unscoped key so previous-user data never leaks.
+      window.localStorage.removeItem(STORAGE_KEY);
+    }
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      window.sessionStorage.clear();
+    }
+  } catch {
+    // Ignore restricted-context errors cleanly.
   }
 }
 

@@ -124,6 +124,12 @@ export function createSampleResumeData(
 export function createDefaultState(): PlacementSuiteState {
   const timestamp = nowIso();
   const base: Omit<PlacementSuiteState, 'readinessScore'> = {
+    profile: {
+      displayName: '',
+      headline: '',
+      bio: '',
+      avatarDataUrl: '',
+    },
     preferences: {
       targetRoles: [],
       preferredLocations: [],
@@ -176,6 +182,12 @@ export function createDemoState(): PlacementSuiteState {
   };
 
   const base: Omit<PlacementSuiteState, 'readinessScore'> = {
+    profile: {
+      displayName: 'Aarav Mehta',
+      headline: 'Full-Stack Developer · 2026 CS Graduate',
+      bio: 'Building clean TypeScript, React, and Node.js applications. Focused on full-stack product engineering roles.',
+      avatarDataUrl: '',
+    },
     preferences: {
       targetRoles: ['Full-Stack Engineer', 'Frontend Engineer', 'SDE-1'],
       preferredLocations: ['Bengaluru', 'Hyderabad', 'Remote'],

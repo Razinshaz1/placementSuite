@@ -169,7 +169,22 @@ export interface ProofData {
   manualChecks: Record<ProofModuleKey, boolean>;
 }
 
+export interface UserProfile {
+  displayName: string;
+  headline: string;
+  bio: string;
+  avatarDataUrl: string;
+}
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  displayName: string;
+  provider: 'supabase' | 'local';
+}
+
 export interface PlacementSuiteState {
+  profile: UserProfile;
   preferences: Preferences;
   resumeData: ResumeData;
   jobMatches: JobMatch[];
@@ -193,6 +208,7 @@ export type AddJdAnalysisInput = Omit<
 };
 
 export interface PlacementSuiteActions {
+  updateProfile: (patch: Partial<UserProfile>) => void;
   updatePreferences: (patch: Partial<Preferences>) => void;
   savePreferencesNow: (patch: Partial<Preferences>) => Promise<boolean>;
   updateResumeData: (

@@ -69,7 +69,7 @@ export function ApplicationsPage() {
   const countForTab = (tab: FilterTab) =>
     state.applications.filter((app) => matchesTab(app.stage, tab)).length;
 
-  const resumeLabel = `${state.resumeData.template} · ATS ${state.resumeData.atsScore}`;
+  const resumeLabel = `${state.resumeData.template} · ${state.resumeData.atsScore}`;
 
   return (
     <div className="page">
@@ -146,8 +146,8 @@ export function ApplicationsPage() {
           </div>
         </div>
       ) : (
-        <div className="table-wrap">
-          <table className="data-table">
+        <div className="table-wrap apps-table-wrap">
+          <table className="data-table apps-table">
             <thead>
               <tr>
                 <th>Company</th>
@@ -169,23 +169,15 @@ export function ApplicationsPage() {
                   <Fragment key={app.id}>
                     <tr>
                       <td>
-                        <div className="company-cell">
-                          <CompanyBadge company={app.company} size={28} />
-                          <span className="cell-primary">{app.company}</span>
+                        <div className="company-cell apps-company-cell">
+                          <CompanyBadge company={app.company} size={26} />
+                          <span className="cell-primary apps-company-name">{app.company}</span>
                         </div>
                       </td>
-                      <td>
-                        <div className="text-secondary">{app.role}</div>
+                      <td className="apps-role-cell">
+                        <div className="text-secondary apps-role-title">{app.role}</div>
                         {app.notes.trim() && !isNoteOpen ? (
-                          <div
-                            className="cell-sub"
-                            style={{
-                              maxWidth: '240px',
-                              whiteSpace: 'nowrap',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                            }}
-                          >
+                          <div className="cell-sub apps-role-note">
                             {app.notes}
                           </div>
                         ) : null}
@@ -193,7 +185,7 @@ export function ApplicationsPage() {
                       <td>
                         <select
                           aria-label={`Status for ${app.role} at ${app.company}`}
-                          className={statusSelectClass(app.stage)}
+                          className={`${statusSelectClass(app.stage)} apps-status-select`}
                           value={app.stage}
                           onChange={(event) =>
                             updateApplicationStage(
@@ -209,22 +201,22 @@ export function ApplicationsPage() {
                           ))}
                         </select>
                       </td>
-                      <td className="text-secondary tabular">{resumeLabel}</td>
-                      <td className="text-muted tabular">
+                      <td className="text-secondary tabular apps-nowrap">{resumeLabel}</td>
+                      <td className="text-muted tabular apps-nowrap">
                         {formatDate(app.updatedAt)}
                       </td>
                       <td>
-                        <div className="cell-actions">
+                        <div className="cell-actions apps-actions">
                           <Link
                             to={analyzePath}
                             state={app.jobId ? { jobId: app.jobId } : undefined}
-                            className="link-blue"
+                            className="link-blue apps-action-link"
                           >
                             Analyze JD
                           </Link>
                           <button
                             type="button"
-                            className="btn-ghost"
+                            className="btn-ghost apps-notes-btn"
                             onClick={() =>
                               setExpandedNoteId(isNoteOpen ? null : app.id)
                             }

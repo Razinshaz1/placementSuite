@@ -46,7 +46,12 @@ export function ProofPage() {
   const [copied, setCopied] = useState(false);
 
   const storageKeys = listLocalStorageKeys();
-  const appStorageKeys = storageKeys.filter((key) => !key.startsWith('sb-'));
+  const appStorageKeys = storageKeys.filter(
+    (key) =>
+      !key.startsWith('sb-') &&
+      key !== 'placementSuiteAuthUsers' &&
+      key !== 'placementSuiteAuthSession',
+  );
   const hasOnlyUnifiedKey =
     appStorageKeys.length === 1 && appStorageKeys[0] === storageKey;
 
